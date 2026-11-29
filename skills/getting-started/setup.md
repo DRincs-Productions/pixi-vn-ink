@@ -3,7 +3,7 @@
 Part of the `pixi-vn-ink` skill — read `SKILL.md` (the index) first. Projects created with
 `npm create pixi-vn@latest` (the "Ink + TypeScript" narrative option) are already wired up exactly
 as described here; read this file only to add ink to an existing project, change the Vite plugin
-options, or wire translations.
+options, or wire translations (generating the translation files: **pixi-vn-ink-translation**).
 
 ## Installation
 
@@ -83,8 +83,7 @@ preview). Recommended `settings.json`, matching the official template:
   "ink.engine": "pixi-vn"
 }
 ```
-
-## Generating the translation file
+## Translations
 
 [Translation](https://pixi-vn.com/start/translate) wiring for ink goes through `onInkTranslate`:
 
@@ -99,39 +98,9 @@ export default function useInkInitialization() {
 }
 ```
 
-To generate the translation-file skeleton (every key ink narration text needs an entry for), use
-`generateJsonInkTranslation(pixivnJson, targetObject, options?)` against each compiled ink JSON — this
-is what every official template's settings-screen "download translations" button does:
-
-```ts title="lib/i18n.ts"
-import { generateJsonInkTranslation } from "@drincs/pixi-vn-ink";
-
-async function generateResourceToTranslate(lng: string) {
-  const res = { ...(await getLocalesResource(lng)) };
-  res.narration ??= {};
-  const manifest = await import("@/assets/ink-manifest.gen.json"); // written by inkJsonManifestPath
-  for (const path of manifest.default) {
-    const element = await fetch(path).then((r) => r.json());
-    element && (await generateJsonInkTranslation(element, res.narration));
-  }
-  return res;
-}
-
-export async function downloadResourceToTranslate() {
-  const lng = i18n.options.fallbackLng?.toString() || "en";
-  const data = await generateResourceToTranslate(lng);
-  const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `strings_${lng}.json`;
-  a.click();
-}
-```
-
-`generateJsonInkTranslation` walks the JSON's labels/steps, collecting every dialogue string (running
-each through `HashtagCommands.run` first, so operation-only lines don't pollute the translation file)
-and adds a `defaultValue` entry (`"copy_key"` by default, or `"empty_string"`) for any key not already
-present in the target object — safe to call repeatedly as new ink content is written.
+To generate or update the translation files themselves (every dialogue/choice text as a key), use
+the **pixi-vn-ink-translation** skill: it includes a script that builds them from the project's
+`.ink` files or compiled JSON.
 
 ## Related
 

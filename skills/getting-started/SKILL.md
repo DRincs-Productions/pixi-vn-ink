@@ -1,6 +1,6 @@
 ---
 name: pixi-vn-ink
-description: "Index and entry point of the pixi-vn-ink skill set — start here for any task touching an .ink file or @drincs/pixi-vn-ink, then follow the skill map to the right pixi-vn-ink-* skill (install it together with the rest of this skill set, not alone). Covers the differences between Pixi'VN ink and native ink (read before writing or porting a script), checking your work with the Vite dev server (terminal warnings, the __pixi-vn-ink endpoints, validating the generated JSON against the PixiVNJson schema of the installed version), and core ink syntax (knots, diverts, choices, weave, variables, lists) as it applies to Pixi'VN. Installation, vitePluginInk/setupInkHmrListener configuration and translation files are in its setup.md file."
+description: "Index and entry point of the pixi-vn-ink skill set — start here for any task touching an .ink file or @drincs/pixi-vn-ink, then follow the skill map to the right pixi-vn-ink-* skill (install it together with the rest of this skill set, not alone). Covers the differences between Pixi'VN ink and native ink (read before writing or porting a script), checking your work with the Vite dev server (terminal warnings, the __pixi-vn-ink endpoints, validating the generated JSON against the PixiVNJson schema of the installed version), and core ink syntax (knots, diverts, choices, weave, variables, lists) as it applies to Pixi'VN. Installation and vitePluginInk/setupInkHmrListener configuration are in its setup.md file; translation files in pixi-vn-ink-translation."
 ---
 
 # Pixi'VN + ink: skill index
@@ -16,7 +16,8 @@ Most projects come from the official generator, whose suggested narrative langua
 **Ink + TypeScript**: `vitePluginInk`, `setupInkHmrListener`, the `ink/` folder and the VS Code
 settings are already in place, and the project usually ships its own `AGENTS.md`/README describing
 its folders — **read that first** and don't re-wire what's there. Read **`setup.md`** (in this skill
-folder) only to add ink to an existing project, change the plugin options or wire translations.
+folder) only to add ink to an existing project, change the plugin options or wire translations; to
+generate the translation files, use **pixi-vn-ink-translation**.
 
 This is the index of the `pixi-vn-ink` skill set. It is split into modules the same way
 `@drincs/pixi-vn`'s is, but **unlike that skill set, install every `pixi-vn-ink*` module together** —
@@ -32,7 +33,8 @@ Find the task below, then load the matching skill before writing ink or hashtag-
 | Task | Skill |
 | --- | --- |
 | Core ink syntax for Pixi'VN (knots, diverts, choices, variables), differences from native ink, checking your work with the Vite dev server | **pixi-vn-ink** (this skill) |
-| Install `@drincs/pixi-vn-ink`, configure `vitePluginInk`/`setupInkHmrListener`, VS Code extension, translation files | [`setup.md`](setup.md) in this skill |
+| Install `@drincs/pixi-vn-ink`, configure `vitePluginInk`/`setupInkHmrListener`, VS Code extension, `onInkTranslate` wiring | [`setup.md`](setup.md) in this skill |
+| Generate/update the narration translation JSON (script included), add a language, find untranslated keys | [pixi-vn-ink-translation](../translation/SKILL.md) |
 | Attribute dialogue to a character, `[characterId]`, `id@emotion`, `# rename` | [pixi-vn-ink-characters](../characters/SKILL.md) |
 | Prompt the player for input (`# request input`) | [pixi-vn-ink-input](../input/SKILL.md) |
 | `# pause` and `<># continue` | [pixi-vn-ink-pause-continue](../pause-continue/SKILL.md) |
