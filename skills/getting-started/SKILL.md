@@ -1,28 +1,29 @@
 ---
 name: pixi-vn-ink
-description: "Use when installing/configuring @drincs/pixi-vn-ink, wiring vitePluginInk and setupInkHmrListener, debugging ink via the Vite dev-server logs/API or the exported JSON, generating ink translation files, or writing/reading core ink syntax (knots, diverts, choices, weave, variables, lists) as it applies to a Pixi'VN project. Index and entry point of the pixi-vn-ink skill set: start here, then follow the skill map to the right pixi-vn-ink-* skill — install it together with the rest of this skill set, not alone."
+description: "Index and entry point of the pixi-vn-ink skill set — start here for any task touching an .ink file or @drincs/pixi-vn-ink, then follow the skill map to the right pixi-vn-ink-* skill (install it together with the rest of this skill set, not alone). Covers the differences between Pixi'VN ink and native ink (read before writing or porting a script), checking your work with the Vite dev server (terminal warnings, the __pixi-vn-ink endpoints, validating the generated JSON against the PixiVNJson schema of the installed version), and core ink syntax (knots, diverts, choices, weave, variables, lists) as it applies to Pixi'VN. Installation, vitePluginInk/setupInkHmrListener configuration and translation files are in its setup.md file."
 ---
 
-# Pixi'VN + ink: skill index and getting started
+# Pixi'VN + ink: skill index
 
 Official docs: [pixi-vn.com/ink](https://pixi-vn.com/ink). Full native-ink language spec (Inkle):
 bundled at `reference/writing-with-ink.md` in this skill, annotated inline wherever Pixi'VN behaves
 differently — read this file first, reach for that one only for exhaustive syntax detail or a long
 worked example (Tower of Hanoi, the crime-scene mystery, ...).
 
-## When to use this skill
+## Assume a project created with `npm create pixi-vn@latest`
 
-Use this skill whenever the task touches an `.ink` file or the `@drincs/pixi-vn-ink` package: setting
-up the Vite plugin, debugging why an `.ink` edit isn't showing up or a hashtag command isn't firing,
-generating translation files, or writing/reviewing plain ink narrative structure (knots, diverts,
-choices, weave, variables, lists) — the parts of ink that aren't owned by a more specific skill in this
-set.
+Most projects come from the official generator, whose suggested narrative language is
+**Ink + TypeScript**: `vitePluginInk`, `setupInkHmrListener`, the `ink/` folder and the VS Code
+settings are already in place, and the project usually ships its own `AGENTS.md`/README describing
+its folders — **read that first** and don't re-wire what's there. Read **`setup.md`** (in this skill
+folder) only to add ink to an existing project, change the plugin options or wire translations.
 
-This is the index of the `pixi-vn-ink` skill set. It is split into modules the same way `@drincs/pixi-vn`'s is, but **unlike that skill
-set, install every `pixi-vn-ink*` module together** — they all teach one coherent "how to write ink
-for Pixi'VN" skill, and several depend on the vocabulary/setup this module establishes (knots-as-labels,
-the storage mapping, the hashtag-command mechanism). Installing with
-`npx skills add DRincs-Productions/pixi-vn-ink --all` is the supported path; don't cherry-pick a subset.
+This is the index of the `pixi-vn-ink` skill set. It is split into modules the same way
+`@drincs/pixi-vn`'s is, but **unlike that skill set, install every `pixi-vn-ink*` module together** —
+they all teach one coherent "how to write ink for Pixi'VN" skill, and several depend on the
+vocabulary this module establishes (knots-as-labels, the storage mapping, the hashtag-command
+mechanism). Installing with `npx skills add DRincs-Productions/pixi-vn-ink --all` is the supported
+path; don't cherry-pick a subset.
 
 ## Skill map: which skill to load
 
@@ -30,7 +31,8 @@ Find the task below, then load the matching skill before writing ink or hashtag-
 
 | Task | Skill |
 | --- | --- |
-| Install/configure `@drincs/pixi-vn-ink`, Vite plugin, debugging, translation files, core ink syntax (knots, diverts, choices, variables) | **pixi-vn-ink** (this skill) |
+| Core ink syntax for Pixi'VN (knots, diverts, choices, variables), differences from native ink, checking your work with the Vite dev server | **pixi-vn-ink** (this skill) |
+| Install `@drincs/pixi-vn-ink`, configure `vitePluginInk`/`setupInkHmrListener`, VS Code extension, translation files | [`setup.md`](setup.md) in this skill |
 | Attribute dialogue to a character, `[characterId]`, `id@emotion`, `# rename` | [pixi-vn-ink-characters](../characters/SKILL.md) |
 | Prompt the player for input (`# request input`) | [pixi-vn-ink-input](../input/SKILL.md) |
 | `# pause` and `<># continue` | [pixi-vn-ink-pause-continue](../pause-continue/SKILL.md) |
@@ -46,177 +48,109 @@ Find the task below, then load the matching skill before writing ink or hashtag-
 
 Ink content calls into the exact same engine APIs as plain TypeScript narration, so for anything outside ink itself (`Game.init`, canvas, sound, storage, saves, history, UI, testing, ...) use the core `@drincs/pixi-vn` skill set — start from its index skill, **pixi-vn**, which maps every task to a skill. Install: `npx skills@latest add DRincs-Productions/pixi-vn@latest --skill '*' -g -y`. For exact signatures and types of the engine API, see the JSDoc reference: [jsdocs.pixi-vn.com/pixi-vn](https://jsdocs.pixi-vn.com/pixi-vn). For this library's own API, see [jsdocs.pixi-vn.com/pixi-vn-ink](https://jsdocs.pixi-vn.com/pixi-vn-ink).
 
-## Installation
+## Differences from native ink — read this before writing or porting ink
 
-```npm
-npm install @drincs/pixi-vn @drincs/pixi-vn-ink
-```
+Pixi'VN runs ink through its own runtime (ink is compiled to Pixi'VN labels and steps), not through
+inkle's story engine: the syntax is the same, but **a script that works in Inky doesn't necessarily
+behave the same in a Pixi'VN game**. Check this table whenever you write ink, port an existing script,
+or read the native reference (`reference/writing-with-ink.md`, which repeats these notes inline):
 
-Peer dependencies: `@drincs/pixi-vn` (>=1.9.0) and `zod` (>=4.4.0, used by `HashtagCommands`/
-`TextReplaces` validation). `vite` is an optional peer — only needed for the Vite plugin below, which
-is the recommended setup for every real project.
+| Native ink (Inky) | Pixi'VN ink |
+| --- | --- |
+| The story starts at the top of the file; content outside knots runs | Content outside any knot is **ignored** (except `VAR`/`CONST`, a top-level `-> start` included); a knot runs only when started from JS/TS (`Game.start`, `narration.call`/`jump`), a divert or a choice |
+| `# tag` is a free annotation the game may read or ignore | `#` is a **command**: it must match a registered hashtag command, otherwise the dev server warns "unknown hashtag command" (see `pixi-vn-ink-hashtag-commands`) |
+| A knot is a section of one story | A knot **is a Pixi'VN label**: `-> knot` = `jump`, `-> knot ->` = `call`; diverts can target labels written in TS, and TS can call knots |
+| `{variable}` is the only inline substitution | `{variable}` still works; `[characterId]` and `[key]` text replacements are Pixi'VN additions (`pixi-vn-ink-characters`, `pixi-vn-ink-text-replacement`) |
+| Variables live in the ink story state | `VAR`/`CONST` are Pixi'VN storage keys (`storage.get("name")` from TS), `temp` is temporary storage — shared with TS and saved with the game |
+| `sword` and `items.sword` are equivalent list-entry references | Only `items.sword` (qualified) works; a bare `sword` silently reads a plain storage key |
+| `<-` forks a Thread, merging choice lists from multiple sources | `<-` just **calls** a knot, like `-> knot ->` |
+| `{ shuffle: - A - B }` shows exactly one line as its own paragraph | Multiple shuffled lines are joined into **one** dialogue block |
+| A one-time choice attached to a weave is invalidated by *reaching* it via divert | Invalidated only by actually **selecting** the choice (see "One-time choices and weaves") |
+| `INCLUDE file.ink` | Ignored — every file matched by `inkGlob` is loaded (or `importInkText([...])`) |
+| `=== function ... ===` runs in-language | Ignored — use a hashtag command or a function in `StepLabelProps` |
+| `CHOICE_COUNT`, `TURNS`, `TURNS_SINCE`, `SEED_RANDOM`, most `LIST_*()` | Not implemented yet (see "Not yet supported in Pixi'VN ink") |
 
-### (Recommended) the Vite plugin: `@drincs/pixi-vn-ink/vite`
+Each row is detailed in "Writing core ink for Pixi'VN" below.
 
-```ts title="vite.config.ts"
-import { defineConfig } from "vite";
-import { vitePluginInk } from "@drincs/pixi-vn-ink/vite";
+## Check your work with the Vite dev server
 
-export default defineConfig({
-  plugins: [
-    // other plugins (vitePluginPixivn, react(), ...)
-    vitePluginInk({
-      inkGlob: "./ink/**/*.ink",
-      inkJsonOutputPattern: "./public/ink-json/[path][name].gen.json",
-      inkJsonManifestPath: "./src/assets/ink-manifest.gen.json",
-    }),
-  ],
-});
-```
+**Whenever the dev server can run, use it as the source of truth before guessing.** Most ink-authoring
+mistakes surface here immediately — don't rely on story-runtime behavior alone to tell whether a
+`.ink` edit is correct.
 
-This is the exact configuration the official `pixi-vn-react-template` ships. What each option does:
+### Warnings in the terminal
 
-- **`inkGlob`** — which `.ink` files to track (glob, resolved from Vite `root`). The plugin **imports
-  them itself**: it generates a virtual module, `virtual:pixi-vn-ink`, exporting the raw text of every
-  matched file as `string[]` — no hand-written `import.meta.glob` helper needed.
-- **`inkJsonOutputPattern`** — when set, every matched `.ink` file is compiled with `convertInkToJson`
-  and written to disk at the rendered path (placeholders: `[name]`, `[ext]`, `[extname]`, `[file]`,
-  `[path]`, `[dir]`). **This is the actual game optimization**: ink source is parsed once, at build/dev
-  time, into `PixiVNJson`; the shipped game loads pre-compiled JSON instead of running the ink compiler
-  in the player's browser on every load. It also makes the virtual module additionally export
-  `inkJsons` (the compiled `PixiVNJson[]`, used below).
-- **`inkJsonManifestPath`** — where the generated `manifest.json` (listing every exported JSON file's
-  URL, for bulk loading) is written; defaults to `manifest.json` inside the output directory if
-  omitted.
+On every `.ink` save, and on `vite build`, `vitePluginInk` logs, prefixed `(pixi-vn-ink)`:
 
-Wire it up once in the app entry point — with this configuration, **no manual `importInkText` call is
-needed**: initial load and every future hot-reload are both handled by the listener.
-
-```ts title="main.ts"
-import { setupInkHmrListener } from "@drincs/pixi-vn-ink/vite-listener";
-
-await setupInkHmrListener();
-```
-
-`setupInkHmrListener()` imports the initial compiled JSON from the virtual module on startup, and
-(only while the Vite dev server is attached) subscribes to an `ink-updated` HMR event so editing any
-tracked `.ink` file live-reloads its compiled content without a full page reload. This is also the
-path a production build takes (`import.meta.hot` is simply absent there, so only the one-time initial
-import runs) — the same call works unmodified in dev and in a built game.
-
-The lower-level primitives this wraps still exist and are occasionally useful directly:
-`importInkText(text | text[])` (from `@drincs/pixi-vn-ink`) parses raw ink source strings and registers
-their knots; `importJson(pixiVNJson | pixiVNJson[])` imports already-compiled `PixiVNJson`. Reach for
-them only outside the Vite-plugin flow (e.g. a headless script, or loading ink fetched from a remote
-source at runtime) — a normal app just calls `setupInkHmrListener()` and is done.
-
-### VS Code
-
-Install the [ink extension](https://marketplace.visualstudio.com/items?itemName=drincs-productions.pixi-vn-ink-vscode)
-(syntax highlighting, a `pixi-vn` engine mode that suppresses warnings for Pixi'VN-only syntax, live
-preview). Recommended `settings.json`, matching the official template:
-
-```json title=".vscode/settings.json"
-{
-  "ink.mainFile": "start.ink",
-  "ink.rootFolder": "ink",
-  "ink.markup": "Markdown",
-  "ink.engine": "pixi-vn"
-}
-```
-
-## Debugging: check the Vite dev-server logs and API, and the exported JSON
-
-**Whenever `vite`/`npm run dev` is running, use it as a source of truth before guessing.** Most
-ink-authoring mistakes in a Pixi'VN project surface here immediately — don't rely on story-runtime
-behavior alone to tell whether a `.ink` edit is correct.
-
-### Terminal logs
-
-On every `.ink` save (and on `vite build`), `vitePluginInk` logs, prefixed `(pixi-vn-ink)`:
-
-- **Ink compile errors/warnings** — from the ink compiler itself (`InkCompiler.compile`), with
-  `file:line`.
+- **Ink compile errors/warnings** — from the ink compiler itself, with `file:line`.
 - **Unknown hashtag commands** — `# some_typo ...` that matched no registered handler. This is the
   single most common authoring mistake; if a `#` line silently does nothing in-game, check here first.
 - **Hashtag key-schema issues** — a recognized command whose object-shaped argument (e.g. `edit`'s
   properties, `animate`'s `options`) doesn't match that command's own schema.
 - **Unknown divert targets** — `-> some_label` where `some_label` matches no known ink knot **or**
-  JS/TS label (see below).
+  JS/TS label.
+- **JSON schema mismatches** — an exported file that doesn't validate against the `PixiVNJson` schema
+  (most often a custom hashtag command returning a malformed operation), with the ink source line
+  attached.
 - A summary line per export: `N file(s) exported: M label(s), K hashtag-command(s), J text-replace(s)`.
+
+These warnings are printed, not served by an endpoint: read the output of the running `npm run dev`
+(start it in the background if you can read its output), or run `npm run build`, which runs the same
+checks and exits. **Treat every `(pixi-vn-ink)` warning as a bug to fix** before considering an ink
+change done.
 
 ### The dev-server API
 
-While the dev server is up, three read-only-or-more endpoints are queryable directly (e.g. `curl`,
-`fetch`) — useful for checking exactly what's registered instead of trusting memory or a stale doc:
+While the dev server is up (default `http://localhost:5173`), plain `GET` requests return what is
+actually registered — use them instead of reading handler source files or trusting memory:
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /__pixi-vn-ink/hashtag-commands` | every registered hashtag command: name, description, validation rule |
+| `GET /__pixi-vn-ink/text-replaces` | every registered `[key]` text-replace handler, same shape |
+| `GET /__pixi-vn-ink/info` | `{ version, schemaUrl }`: the running `@drincs/pixi-vn-ink` version and the `PixiVNJson` schema URL of the installed `@drincs/pixi-vn-json` |
+| `GET /__pixi-vn/labels`, `GET /__pixi-vn/characters` | from the core `vitePluginPixivn` (see the core `pixi-vn` skill): every label id — **ink knots included** — and the registered characters, e.g. to check a divert target or a `[characterId]` |
 
 ```bash
-curl http://localhost:5173/__pixi-vn-ink/hashtag-commands   # every registered hashtag command: name, description, validation rule
-curl http://localhost:5173/__pixi-vn-ink/text-replaces        # every registered [key] text-replace handler, same shape
-curl http://localhost:5173/__pixi-vn-ink/info                 # { version, schemaUrl } for the running @drincs/pixi-vn-ink
+curl http://localhost:5173/__pixi-vn-ink/hashtag-commands
+curl http://localhost:5173/__pixi-vn-ink/info
 ```
 
 Each `validation` is serialized as `{ type: "regexp", source, flags }`, `{ type: "zod", schema }` (a
-JSON Schema), or `{ type: "literal", value }` — enough to reconstruct exactly which `# ...` shapes a
-handler accepts without reading its source file.
+JSON Schema) or `{ type: "literal", value }` — enough to know exactly which `# ...` shapes a handler
+accepts. The paths are exported as constants from `@drincs/pixi-vn-ink/vite`
+(`INK_DEV_API_HASHTAG_COMMANDS`, `INK_DEV_API_TEXT_REPLACES`, `INK_DEV_API_INFO`).
 
-### The exported JSON
+### Check the generated JSON directly
 
-With `inkJsonOutputPattern` set, **open the generated `.json` file(s)** after editing `.ink` — that file
-*is* what the game will actually run, already validated against the `PixiVNJson` schema (a schema
-mismatch — most often a custom hashtag command returning a malformed operation — is warned in the
-terminal with the offending ink source line attached). Reading the compiled JSON next to the `.ink`
-source is the fastest way to confirm "does what I wrote behave the way I intended", especially for a
-custom hashtag command or text replace whose output isn't otherwise directly visible.
+When the project sets `inkJsonOutputPattern` (the templates do), every `.ink` file is compiled to a
+`*.gen.json` file on disk — **that file is what the game actually runs**. Read it next to the `.ink`
+source to confirm a line does what you meant, especially for hashtag commands and text replaces whose
+result isn't otherwise visible.
 
-## Generating the translation file
+Each generated file declares its schema in `$schema`: the same `schemaUrl` returned by
+`GET /__pixi-vn-ink/info` (`https://pixi-vn.com/schemas/<pixi-vn-json version>/schema.json`). Validate
+against that schema — the one of the **installed** version, not the latest — either with a
+JSON-schema-aware editor (it picks up `$schema` automatically) or with a script (here with
+[Ajv](https://ajv.js.org), `npm i -D ajv`):
 
-[Translation](https://pixi-vn.com/start/translate) wiring for ink goes through `onInkTranslate`:
+```ts
+import Ajv from "ajv";
+import { readFileSync } from "node:fs";
 
-```ts title="lib/hooks/ink-hooks.tsx"
-import { onInkTranslate } from "@drincs/pixi-vn-ink";
-import { useTranslation } from "react-i18next";
-
-export default function useInkInitialization() {
-  const { t } = useTranslation(["narration"]);
-  useEffect(() => onInkTranslate(t), [t]);
-  return null;
-}
+const json = JSON.parse(readFileSync("public/ink-json/start.gen.json", "utf8"));
+const schema = await fetch(json.$schema).then((r) => r.json());
+const validate = new Ajv({ strict: false }).compile(schema);
+if (!validate(json)) console.error(validate.errors);
 ```
 
-To generate the translation-file skeleton (every key ink narration text needs an entry for), use
-`generateJsonInkTranslation(pixivnJson, targetObject, options?)` against each compiled ink JSON — this
-is what every official template's settings-screen "download translations" button does:
+The plugin already runs this validation on every export and warns about mismatches; doing it yourself
+is useful when the dev server isn't running or to inspect one specific file.
 
-```ts title="lib/i18n.ts"
-import { generateJsonInkTranslation } from "@drincs/pixi-vn-ink";
+### At runtime
 
-async function generateResourceToTranslate(lng: string) {
-  const res = { ...(await getLocalesResource(lng)) };
-  res.narration ??= {};
-  const manifest = await import("@/assets/ink-manifest.gen.json"); // written by inkJsonManifestPath
-  for (const path of manifest.default) {
-    const element = await fetch(path).then((r) => r.json());
-    element && (await generateJsonInkTranslation(element, res.narration));
-  }
-  return res;
-}
-
-export async function downloadResourceToTranslate() {
-  const lng = i18n.options.fallbackLng?.toString() || "en";
-  const data = await generateResourceToTranslate(lng);
-  const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `strings_${lng}.json`;
-  a.click();
-}
-```
-
-`generateJsonInkTranslation` walks the JSON's labels/steps, collecting every dialogue string (running
-each through `HashtagCommands.run` first, so operation-only lines don't pollute the translation file)
-and adds a `defaultValue` entry (`"copy_key"` by default, or `"empty_string"`) for any key not already
-present in the target object — safe to call repeatedly as new ink content is written.
+To play the result, use the core `Game.testing` bridge (`window.pixiVN`) — see the core
+`pixi-vn-testing` skill.
 
 ## Writing core ink for Pixi'VN
 
@@ -298,8 +232,7 @@ a script that used `<-` for real threading.
 just scoped to the current knot/stitch. The variable name **is** the storage key, so
 `storage.get("myVariable")`/`storage.set(...)` from JS/TS reads and writes the exact same value an ink
 `~ myVariable = ...` line does. `LIST name = a, b, c` stores both a list definition and each entry under
-its **qualified key**, `name.entryName` — see [LIST entries need their qualified
-name](#list-entries-need-their-qualified-name) below; this is the single most common porting bug.
+its **qualified key**, `name.entryName` — see "LIST entries need their qualified name" below; this is the single most common porting bug.
 
 ### Functions: define in JS/TS (prefer a hashtag command), not ink
 
@@ -342,17 +275,7 @@ LIST items = sword, key, potion
   ignored, including a top-level `-> start` divert; a knot only ever runs when JS/TS explicitly starts
   it (`narration.call`/`jump`, an ink divert/call from another knot, or a choice).
 
-### Differences from native ink — quick cheat-sheet
-
-| Native ink (Inky) | Pixi'VN ink |
-| --- | --- |
-| `sword` and `items.sword` are equivalent list-entry references | Only `items.sword` (qualified) works |
-| `<-` forks a Thread, merging choice lists from multiple sources | `<-` just **calls** a knot, like `-> knot ->` |
-| `{ shuffle: - A - B }` shows exactly one line as its own paragraph | Multiple shuffled lines are joined into **one** dialogue block |
-| A one-time choice attached to a weave is invalidated by *reaching* it via divert | Invalidated only by actually **selecting** the choice (see below) |
-| `INCLUDE file.ink` | Ignored — use `inkGlob` / `importInkText([...])` |
-| `=== function ... ===` runs in-language | Ignored — use a hashtag command or `StepLabelProps` |
-| `CHOICE_COUNT`, `TURNS`, `TURNS_SINCE`, `SEED_RANDOM`, most `LIST_*()` | Not implemented yet |
+### One-time choices and weaves
 
 The one-time-choice/weave interaction, worked through: given
 
@@ -370,6 +293,10 @@ after choosing `1` once, revisiting `start`: **native ink** hides choice `2` (it
 via divert as equivalent to choosing it); **Pixi'VN ink** still offers both `2` and `3`. To get
 native-ink parity, invalidate the choice explicitly: `* (shove) {!shove} [2] 2`.
 
+## Convert PixiVN JSON to Ink
+
+Use `convertJsonToInk` from `@drincs/pixi-vn-ink/converter` to convert PixiVN JSON to Ink source. Pass `{ inferHashtagCommands: true }` to write canvas/sound/asset operations without `$origin` as hashtag commands (see `hashtag-commands`).
+
 ## Related
 
 - Every other `pixi-vn-ink-*` skill in this set (install together — see above).
@@ -382,7 +309,3 @@ native-ink parity, invalidate the choice explicitly: `* (shove) {!shove} [2] 2`.
 - [pixi-vn.com/ink](https://pixi-vn.com/ink) — the rendered version of this integration's docs.
 - [inkle/ink](https://github.com/inkle/ink) and [inkjs](https://github.com/inkle/inkjs) — the language
   and the JS runtime this integration is built on.
-
-## Convert PixiVN JSON to Ink
-
-Use `convertJsonToInk` from `@drincs/pixi-vn-ink/converter` to convert PixiVN JSON to Ink source. Pass `{ inferHashtagCommands: true }` to write canvas/sound/asset operations without `$origin` as hashtag commands (see `hashtag-commands`).

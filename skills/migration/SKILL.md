@@ -34,7 +34,7 @@ addBaseHashtagCommands(); // [!code ++]
 Call it once, near the start of the app, before any ink content is parsed (every official template
 already does this). Symptom if this step is missed after upgrading: every built-in `#` command in
 existing `.ink` files silently does nothing at runtime, and the Vite dev server logs each one as an
-**unknown hashtag command** (see **pixi-vn-ink**'s debugging section) — that log output
+**unknown hashtag command** (see **pixi-vn-ink**'s "Check your work with the Vite dev server" section) — that log output
 is the fastest way to confirm this is the cause.
 
 `addBaseHashtagCommands` also gained optional configuration in this same generation (`bundleIds`/

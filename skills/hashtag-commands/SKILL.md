@@ -22,7 +22,7 @@ to it. **Pixi'VN ink is not "reading off tags"** — it's running a real command
 system. Every `#` line in a Pixi'VN `.ink` file is tokenized into a string array (`["show", "image",
 "bg", ...]`), matched against every registered handler's `validation` rule, and — if none matches — the
 Vite dev server logs it as an **unknown hashtag command** (see **pixi-vn-ink**'s
-debugging section). A `#` line is either a recognized command that does something specific and
+"Check your work with the Vite dev server" section). A `#` line is either a recognized command that does something specific and
 type-checked, or a mistake to be reported — never a value-neutral annotation the engine shrugs off.
 
 Deferred hashtag operations can round-trip through `convertJsonToInk` when their
@@ -168,7 +168,7 @@ and would rather a typo there be reported as a fully unknown command. `# call`/`
 
 `HashtagCommands.info()` returns every registered handler's `{ name, description, validation, ... }` —
 this is exactly what the Vite dev server's `GET /__pixi-vn-ink/hashtag-commands` endpoint serves (see
-**pixi-vn-ink**'s debugging section). Query it instead of guessing whether a command
+**pixi-vn-ink**'s "Check your work with the Vite dev server" section). Query it instead of guessing whether a command
 exists or what shape it expects.
 
 ## Related
