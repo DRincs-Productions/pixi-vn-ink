@@ -21,4 +21,3 @@ dist-ssr
 *.sln
 *.sw?
 doc
-bun.lock
