@@ -1,8 +1,6 @@
 /**
  * Validates every skills/<name>/SKILL.md against the `npx skills` convention
- * (https://www.skills.sh) before a release goes out, so a malformed skill
- * never ships in a tagged release. Validation is skipped when the repository
- * does not contain any skills/<name>/SKILL.md files.
+ * (https://www.skills.sh) before a release goes out.
  */
 
 import { readdir, readFile, stat } from "node:fs/promises";
@@ -105,7 +103,9 @@ async function main() {
 
         const bodyStat = await stat(skillPath);
         if (bodyStat.size < 200) {
-            errors.push(`skills/${entry.name}/SKILL.md looks empty/too short (${bodyStat.size} bytes)`);
+            errors.push(
+                `skills/${entry.name}/SKILL.md looks empty/too short (${bodyStat.size} bytes)`,
+            );
         }
     }
 
@@ -122,7 +122,9 @@ async function main() {
         return;
     }
 
-    console.log(`Validated ${seenNames.size} skill(s) under skills/: ${[...seenNames.keys()].join(", ")}`);
+    console.log(
+        `Validated ${seenNames.size} skill(s) under skills/: ${[...seenNames.keys()].join(", ")}`,
+    );
 }
 
 await main();
