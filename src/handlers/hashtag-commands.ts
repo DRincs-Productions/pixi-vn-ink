@@ -1351,7 +1351,7 @@ Plays a sound with an explicit source URL and optional key/value properties.
             },
             {
                 name: "Animate",
-                description: `Animates a canvas alias with keyframes and optional options section, both in key/value pairs.
+                description: `Animates a canvas alias with Pixi'VN's Anime.js keyframes and options. Both sections use key/value pairs and all times are in seconds.
 
 \`\`\`ink
 # animate <alias> [<key> <value> …] [options <key> <value> …]

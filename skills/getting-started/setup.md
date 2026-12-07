@@ -11,7 +11,7 @@ options, or wire translations (generating the translation files: **pixi-vn-ink-t
 npm install @drincs/pixi-vn @drincs/pixi-vn-ink
 ```
 
-Peer dependencies: `@drincs/pixi-vn` (>=1.9.9) and `zod` (>=4.4.0, used by `HashtagCommands`/
+Peer dependencies: `@drincs/pixi-vn` (>=1.10.0) and `zod` (>=4.4.0, used by `HashtagCommands`/
 `TextReplaces` validation). `vite` is an optional peer — only needed for the Vite plugin below, which
 is the recommended setup for every real project.
 

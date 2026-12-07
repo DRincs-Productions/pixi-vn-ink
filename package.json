@@ -1,7 +1,7 @@
 {
   "name": "@drincs/pixi-vn-ink",
   "description": "Pixi'VN gives you the ability to write your own narrative using Ink",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
@@ -114,7 +114,7 @@
   "homepage": "https://pixi-vn.com/ink",
   "funding": "https://github.com/DRincs-Productions/pixi-vn?sponsor=1",
   "dependencies": {
-    "@drincs/pixi-vn-json": "^1.16.2"
+    "@drincs/pixi-vn-json": "^1.17.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.14",
@@ -134,7 +134,7 @@
     "vitest": "^4.1.5"
   },
   "peerDependencies": {
-    "@drincs/pixi-vn": ">=1.9.9",
+    "@drincs/pixi-vn": ">=1.10.0",
     "zod": ">=4.4.0"
   },
   "peerDependenciesMeta": {
