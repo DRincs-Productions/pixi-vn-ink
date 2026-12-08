@@ -32,13 +32,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: setup bun
         uses: oven-sh/setup-bun@v2
-        if: matrix.node-version != '20.19.0'
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node-version }}
-      - run: npm ci --workspaces=false
-      - run: npm test
-      - run: npm run test:cdn
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run test:cdn
         if: matrix.node-version != '20.19.0'
 
   validate-skills:
@@ -47,11 +46,13 @@ jobs:
     if: github.event_name == 'push'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: setup bun
+        uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - run: npm ci --workspaces=false
-      - run: npm run skills:validate
+      - run: bun install --frozen-lockfile
+      - run: bun run skills:validate
 
   publish-npm:
     name: Publish to NPM
@@ -60,12 +61,14 @@ jobs:
     if: github.event_name == 'push'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: setup bun
+        uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org/
-      - run: npm ci --workspaces=false
-      - run: npm run build
+      - run: bun install --frozen-lockfile
+      - run: bun run build
       - run: npm publish -f
         env:
           NODE_AUTH_TOKEN: ${{secrets.NPM_TOKEN}}
@@ -149,16 +152,19 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: setup bun
+        uses: oven-sh/setup-bun@v2
+
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
 
       - name: Install deps
-        run: npm ci --workspaces=false
+        run: bun install --frozen-lockfile
 
       - name: Generate docs
-        run: npm run docs
+        run: bun run docs
 
       - name: Check generated docs
         run: test -n "$(find doc -type f -print -quit)"
