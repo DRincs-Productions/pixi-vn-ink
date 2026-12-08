@@ -601,8 +601,8 @@ test("effect image with params", async () => {
                             alias: "bg",
                             type: "animate",
                             keyframes: {},
-                            options: { duration: 3 },
-                            $origin: "animate bg options duration 3",
+                            options: { duration: 0.5, spring: { bounce: 0.2 }, loop: true, loopDelay: 0.2 },
+                            $origin: 'animate bg options duration 0.5 spring {"bounce":0.2} loop true loopDelay 0.2',
                         },
                     ],
                 },
@@ -616,7 +616,7 @@ test("effect image with params", async () => {
     const res = convertInkToJson(`
 === start
 # shake bg x 10 y 20
-# animate bg options duration 3
+# animate bg options duration 0.5 spring \\{"bounce":0.2\\} loop true loopDelay 0.2
 -> DONE
 `);
     expect(res).toEqual(expected);

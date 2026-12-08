@@ -171,21 +171,22 @@ Video resumed
 
 ```ink
 # animate alien angle 360 options duration 1
-# animate alien xAlign 1 yAlign 0 options ease "easeOut"
+# animate alien xAlign 1 yAlign 0 options ease "outQuad"
 ```
 
 `# animate <alias> <keyframes> options <parameters>` — built on
 [`canvas.animate`](https://jsdocs.pixi-vn.com/pixi-vn/index/interfaces/CanvasManagerInterface#animate).
 **`keyframes`** (before the `options` keyword) is the _target_ state to reach — properties from the same
 memory-shape interfaces as `edit` (`ImageSpriteMemory`, `VideoSpriteMemory`, `ImageContainerMemory`,
-`TextMemory`). **`options`** (after the `options` keyword) is _how_ to get there — any
-[`motion` animate option](https://motion.dev/docs/animate#options) (`duration`, `ease`, `type`,
-`repeat`, `repeatDelay`, ...) plus the extras in `PixiVNJsonAnimateBaseOptions`.
+`TextMemory`). **`options`** (after the `options` keyword) takes Pixi'VN's Anime.js animation options,
+such as `duration`, `delay`, `ease`, `loop`, `alternate`, `loopDelay` and `spring`, plus ticker options
+such as `completeOnContinue`. All times are in seconds. Use `loop true` to repeat indefinitely.
+See the [animation migration](../migration/v1.5.0.md) for older Motion-based tags.
 
 ```ink title="ink/start.ink"
 === start ===
 # show alien
-# animate alien angle 360 options duration 1 type "spring" repeat Infinity repeatDelay 0.2
+# animate alien angle 360 options spring \{"bounce":0.2\} loop true loopDelay 0.2
 # pause
 -> DONE
 ```

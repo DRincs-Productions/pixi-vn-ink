@@ -30,6 +30,7 @@ Each file is in this skill folder and contains the before/after code for that up
 | Upgrading to | What changed | File |
 | --- | --- | --- |
 | v1.1.0 | Base hashtag commands are no longer registered automatically: call `addBaseHashtagCommands()` | [`v1.1.0.md`](v1.1.0.md) |
+| v1.5.0 | Canvas animation tags and transition options use Anime.js | [`v1.5.0.md`](v1.5.0.md) |
 
 ## Related skills
 
