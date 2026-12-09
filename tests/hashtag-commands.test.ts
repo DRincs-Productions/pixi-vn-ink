@@ -588,6 +588,90 @@ test("end-to-end: 'show imagecontainer' with a quoted url glued to '[' tokenizes
     HashtagCommands.clearMappers();
 });
 
+test.each([
+    [
+        'show imagecontainer james [m01-body m01-eyes] xAlign 0.5 with movein direction right spring { "stiffness": 100, "damping": 10 } delay 0.3',
+        {
+            type: "imagecontainer",
+            operationType: "show",
+            alias: "james",
+            urls: ["m01-body", "m01-eyes"],
+            transition: {
+                type: "movein",
+                props: { direction: "right", spring: { stiffness: 100, damping: 10 }, delay: 0.3 },
+            },
+            props: { xAlign: 0.5 },
+        },
+    ],
+    [
+        "show image bg bg01 position { x: 10, y: 20 } alpha 0.5 with dissolve spring { bounce: 0.25, duration: 0.5 }",
+        {
+            type: "image",
+            operationType: "show",
+            alias: "bg",
+            url: "bg01",
+            transition: { type: "dissolve", props: { spring: { bounce: 0.25, duration: 0.5 } } },
+            props: { position: { x: 10, y: 20 }, alpha: 0.5 },
+        },
+    ],
+    [
+        'remove image james with moveout direction right spring { "bounce": 0.25, "duration": 0.5 } delay 0.05',
+        {
+            type: "image",
+            operationType: "remove",
+            alias: "james",
+            transition: {
+                type: "moveout",
+                props: { direction: "right", spring: { bounce: 0.25, duration: 0.5 }, delay: 0.05 },
+            },
+        },
+    ],
+    [
+        'show text title "Hi" style { fill: "#fff", dropShadow: { blur: 4 } } with fade spring { "mass": 1 }',
+        {
+            type: "text",
+            operationType: "show",
+            alias: "title",
+            text: "Hi",
+            transition: { type: "fade", props: { spring: { mass: 1 } } },
+            props: { style: { fill: "#fff", dropShadow: { blur: 4 } } },
+        },
+    ],
+])("convertOperation keeps object props before and after 'with': %s", (tag, expected) => {
+    HashtagCommands.clearMappers();
+    addBaseHashtagCommands();
+    const step = {} as unknown as PixiVNJsonLabelStep;
+
+    const list = HashtagCommands.convertTagTolist(tag);
+    expect(HashtagCommands.convertOperation(list, step)).toEqual(expected);
+
+    HashtagCommands.clearMappers();
+});
+
+test("ink transition with an object prop keeps every transition prop", async () => {
+    HashtagCommands.clearMappers();
+    addBaseHashtagCommands();
+    const res = convertInkToJson(`
+=== start
+# show imagecontainer james [m01-body m01-eyes] xAlign 0.5 with movein direction right spring \\{ "stiffness": 100, "damping": 10 \\} delay 0.3
+Hello
+-> DONE
+`);
+    const { convertOperation } = await import("./convertOperation");
+    await convertOperation(res);
+    const op = res?.labels?.start?.[0]?.operations?.[0];
+    expect(op).toMatchObject({
+        type: "imagecontainer",
+        transition: {
+            type: "movein",
+            props: { direction: "right", spring: { stiffness: 100, damping: 10 }, delay: 0.3 },
+        },
+        props: { xAlign: 0.5 },
+    });
+
+    HashtagCommands.clearMappers();
+});
+
 test("convertOperation maps 'clear canvas' to a canvas clear operation", () => {
     HashtagCommands.clearMappers();
     addBaseHashtagCommands();

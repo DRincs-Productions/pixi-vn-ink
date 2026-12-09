@@ -1084,26 +1084,54 @@ Plays a sound with an explicit source URL and optional key/value properties.
     }
 
     if (includeCanvas) {
+        /**
+         * Returns how many `{` a token opens minus how many `}` it closes, ignoring braces inside
+         * quoted strings.
+         */
+        function curlyBracketsBalance(token: string): number {
+            let balance = 0;
+            let quote: string | undefined;
+            for (let i = 0; i < token.length; i++) {
+                const char = token[i];
+                if (quote) {
+                    if (char === "\\") i++;
+                    else if (char === quote) quote = undefined;
+                } else if (char === '"' || char === "'" || char === "`") {
+                    quote = char;
+                } else if (char === "{") {
+                    balance++;
+                } else if (char === "}") {
+                    balance--;
+                }
+            }
+            return balance;
+        }
+
+        /**
+         * Joins the tokens of an object value split across several tokens (`{`, `x:`, `1`, `}`)
+         * into a single token. A complete block such as `{ "x": 1 }`, as already merged by
+         * {@link HashtagCommands.convertTagTolist}, is kept as one token, and so are the tokens
+         * after it.
+         */
         function convertListStringToPropListForMapper(listParm: string[]): string[] {
             const list: string[] = [];
             let curlyBrackets = 0;
-            let temp = "";
+            let temp: string[] = [];
             for (const item of listParm) {
-                if (item.startsWith("{")) {
-                    curlyBrackets++;
-                    temp += item;
-                } else if (item.endsWith("}") && curlyBrackets > 0) {
-                    curlyBrackets--;
-                    temp += item;
-                    if (curlyBrackets === 0) {
-                        list.push(temp);
-                        temp = "";
-                    }
-                } else if (curlyBrackets > 0) {
-                    temp += item;
-                } else {
+                if (curlyBrackets === 0 && !item.startsWith("{")) {
                     list.push(item);
+                    continue;
                 }
+                temp.push(item);
+                curlyBrackets += curlyBracketsBalance(item);
+                if (curlyBrackets <= 0) {
+                    list.push(temp.join(" "));
+                    temp = [];
+                    curlyBrackets = 0;
+                }
+            }
+            if (temp.length > 0) {
+                list.push(...temp);
             }
             return list;
         }

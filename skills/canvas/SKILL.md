@@ -91,6 +91,7 @@ Append `with <transition type> [<transition parameters>]` to animate the element
 temp durationVar = 3
 # show eggHead eggHead2 with fade duration {durationVar}
 # show flowerTop x 20 y 30 with movein direction left
+# show flowerTop x 20 y 30 with movein direction left spring \{ "bounce": 0.25 \} delay 0.3
 # show helmlok x 20 y 30 with zoomin
 # show skully x 20 y 30 with pushin
 ```
