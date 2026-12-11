@@ -217,8 +217,9 @@ TypeScript go to the editor as usual. The hashtag commands must be registered in
 which a project does when its content files call `addBaseHashtagCommands()`. A save fails, with the
 reason shown in the editor, when:
 
-- the same tag is written twice in the knot, or a step starts two animations with the same name:
-  make them differ;
+- a step starts two animations with the same name, or the same tag is written both in a knot (or
+  stitch) and in one of its choices: make them differ. The same tag written twice in the same part
+  is fine: each one is a different step, with its own id;
 - the new value is code, not a literal (a function, `utils.*`, ...);
 - the id is one Pixi'VN derives from a transition (`"start - dissolve - 4 (old out)"`): edit the
   transition itself instead;

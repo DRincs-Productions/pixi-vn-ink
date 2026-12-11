@@ -110,19 +110,37 @@ function stepOperation(value: unknown): PixiVNJsonOperation | undefined {
     }
 }
 
-/** The 0-based lines of the knot `knot` in `lines`: from its `== knot` header to the next knot. */
-function knotLines(lines: string[], knot: string): [number, number] | undefined {
-    const header = /^\s*={2,}\s*(?:function\s+)?([\w]+)/;
-    const start = lines.findIndex((line) => header.exec(line)?.[1] === knot);
-    if (start < 0) return undefined;
-    const next = lines.findIndex((line, index) => index > start && header.test(line));
-    return [start, next < 0 ? lines.length : next];
+/**
+ * The 0-based lines `[first, end)` of the knot or stitch that holds the label `labelId`: from its
+ * `== knot` (or `= stitch`) header to the next header. The lines of a knot stop at its first stitch.
+ */
+function labelLines(lines: string[], labelId: string): [number, number] {
+    const knotHeader = /^\s*={2,}\s*(?:function\s+)?(\w+)/;
+    const stitchHeader = /^\s*=(?!=)\s*(\w+)/;
+    const [knot, stitch] = labelId.split("_|_");
+    const knotStart = lines.findIndex((line) => knotHeader.exec(line)?.[1] === knot);
+    if (knotStart < 0) return [0, lines.length];
+    let knotEnd = lines.findIndex((line, index) => index > knotStart && knotHeader.test(line));
+    if (knotEnd < 0) knotEnd = lines.length;
+    const nextStitch = (from: number) => {
+        const index = lines.findIndex(
+            (line, i) => i > from && i < knotEnd && stitchHeader.test(line),
+        );
+        return index < 0 ? knotEnd : index;
+    };
+    const stitchStart = lines.findIndex(
+        (line, index) =>
+            index > knotStart && index < knotEnd && stitchHeader.exec(line)?.[1] === stitch,
+    );
+    if (stitch !== undefined && stitchStart >= 0) return [stitchStart, nextStitch(stitchStart)];
+    return [knotStart, nextStitch(knotStart)];
 }
 
 /**
  * Finds the hashtag command that starts the animation with the id `parts`: compiles the `.ink`
  * files, takes the step `parts.stepIndex` of the label `parts.labelId`, then the tag of its knot
- * that compiles to the same operation. Returns `undefined` when no `.ink` file has that label,
+ * (or stitch) that compiles to the same operation; when that tag is written more than once, the
+ * n-th step that runs it is its n-th line. Returns `undefined` when no `.ink` file has that label,
  * and a reason when the command cannot be found.
  */
 async function findStepMatch(
@@ -153,8 +171,16 @@ async function findStepMatch(
             };
         }
         const [operation] = operations as PixiVNJsonOperation[];
+        // The same tag can be written more than once: the n-th step that runs it is its n-th line.
+        const sameSteps = steps.flatMap((value, index) =>
+            ((value as { operations?: unknown[] })?.operations ?? []).some((other) =>
+                sameOperation(stepOperation(other), operation),
+            )
+                ? [index]
+                : [],
+        );
         const lines = source.split(/\r?\n/);
-        const [first, end] = knotLines(lines, labelId.split("_|_")[0]) ?? [0, lines.length];
+        const [first, end] = labelLines(lines, labelId);
         const candidates = InkCompiler.getHashtagCommands(source).filter(({ line, tokens }) => {
             if (line - 1 < first || line - 1 >= end) return false;
             try {
@@ -164,17 +190,21 @@ async function findStepMatch(
                 return false;
             }
         });
-        if (candidates.length !== 1) {
+        if (candidates.length === 0) {
             return {
-                reason:
-                    candidates.length === 0
-                        ? `the hashtag command of ${where} was not found: register the hashtag commands (for example with addBaseHashtagCommands()) in a file that the Vite server loads`
-                        : `the hashtag command of ${where} is written ${candidates.length} times in its knot (lines ${candidates
-                              .map(({ line }) => line)
-                              .join(", ")}): make them differ to edit one of them`,
+                reason: `the hashtag command of ${where} was not found: register the hashtag commands (for example with addBaseHashtagCommands()) in a file that the Vite server loads`,
             };
         }
-        const [{ line, command, tokens }] = candidates;
+        if (candidates.length !== sameSteps.length) {
+            return {
+                reason: `the hashtag command of ${where} is written ${candidates.length} times (lines ${candidates
+                    .map(({ line }) => line)
+                    .join(
+                        ", ",
+                    )}), also in other parts of the knot such as choices: make them differ to edit one of them`,
+            };
+        }
+        const { line, command, tokens } = candidates[sameSteps.indexOf(stepIndex)];
         const tagOperation = HashtagCommands.convertOperation(tokens, {}, { silent: true });
         if (!isPlainObject(tagOperation)) return { reason: `${where} cannot be read again` };
         return {

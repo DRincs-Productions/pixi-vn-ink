@@ -161,11 +161,58 @@ test("fails the entries it cannot write in an .ink file, and leaves the file as 
     expect(await fs.readFile(storyFile, "utf-8")).toBe(before);
 });
 
-test("fails when the same command is written more than once in the knot", async () => {
+test("edits the line of its own step when the same command is written more than once", async () => {
     await writeStory("=== start ===", "# shake bg", "Hello", "# shake bg", "Bye", "-> DONE");
+    const [first, second] = [await stepId("shake", "start", 0), await stepId("shake", "start", 1)];
+    expect([first, second]).toEqual(["start - shake - 0", "start - shake - 2"]);
+    expect((await save([setEntry(0, second, ["duration"], "2")])).result.resolved).toEqual([0]);
+    expect((await save([setEntry(0, first, ["duration"], "1")])).result.resolved).toEqual([0]);
+    const source = await lines();
+    expect(source[1]).toBe("# shake bg duration 1");
+    expect(source[3]).toBe("# shake bg duration 2");
+});
+
+test("gives two consecutive identical commands their own step and line", async () => {
+    await writeStory("=== start ===", "# shake bg", "# shake bg", "Hello", "-> DONE");
+    const ids = [await stepId("shake", "start", 0), await stepId("shake", "start", 1)];
+    expect(ids).toEqual(["start - shake - 0", "start - shake - 1"]);
+    expect((await save([setEntry(0, ids[1], ["strength"], "20")])).result.resolved).toEqual([0]);
+    const source = await lines();
+    expect(source[1]).toBe("# shake bg");
+    expect(source[2]).toBe("# shake bg strength 20");
+});
+
+test("edits a repeated command of a stitch, and not the one of its knot", async () => {
+    await writeStory(
+        "=== start ===",
+        "# shake bg",
+        "Hello",
+        "-> part",
+        "= part",
+        "# shake bg",
+        "Bye",
+        "-> DONE",
+    );
+    const { result } = await save([setEntry(0, await stepId("shake", "start_|_part"), ["duration"], "3")]);
+    expect(result.resolved).toEqual([0]);
+    const source = await lines();
+    expect(source[1]).toBe("# shake bg");
+    expect(source[5]).toBe("# shake bg duration 3");
+});
+
+test("fails when the same command is also in a choice of the knot", async () => {
+    await writeStory(
+        "=== start ===",
+        "# shake bg",
+        "Hello",
+        "* [Go]",
+        "  # shake bg",
+        "  Gone",
+        "- -> DONE",
+    );
     const { result } = await save([setEntry(0, await stepId("shake"), ["duration"], "1")]);
     expect(result.failed).toEqual([
-        { requestIndex: 0, reason: expect.stringContaining("written 2 times in its knot (lines 2, 4)") },
+        { requestIndex: 0, reason: expect.stringContaining("written 2 times (lines 2, 5)") },
     ]);
 });
 
