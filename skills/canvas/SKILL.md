@@ -171,29 +171,60 @@ Video resumed
 ## Animate
 
 ```ink
-# animate alien angle 360 options duration 1
-# animate alien xAlign 1 yAlign 0 options ease "outQuad"
+# animate alien angle 360 duration 1
+# animate alien xAlign 1 yAlign 0 ease "outQuad"
 ```
 
-`# animate <alias> <keyframes> options <parameters>` — built on
+`# animate <alias> [<key> <value> ...]` — built on
 [`canvas.animate`](https://jsdocs.pixi-vn.com/pixi-vn/index/interfaces/CanvasManagerInterface#animate).
-**`keyframes`** (before the `options` keyword) is the _target_ state to reach — properties from the same
-memory-shape interfaces as `edit` (`ImageSpriteMemory`, `VideoSpriteMemory`, `ImageContainerMemory`,
-`TextMemory`). **`options`** (after the `options` keyword) takes Pixi'VN's Anime.js animation options,
-such as `duration`, `delay`, `ease`, `loop`, `alternate`, `loopDelay` and `spring`, plus ticker options
-such as `completeOnContinue`. All times are in seconds. Use `loop true` to repeat indefinitely.
-See the [animation migration](../migration/v1.5.0.md) for older Motion-based tags.
+One list holds both what to animate and how:
+
+- **Properties** are the _target_ state to reach, from the same memory-shape interfaces as `edit`
+  (`ImageSpriteMemory`, `VideoSpriteMemory`, `ImageContainerMemory`, `TextMemory`). A value can be a
+  list of keyframes: `alpha [0, 1]` or `x [0 100 0]`.
+- **Animation options** are Pixi'VN's Anime.js options, such as `duration`, `delay`, `ease`, `loop`,
+  `alternate`, `loopDelay` and `spring`, plus ticker options such as `completeOnContinue`.
+- Don't write an `id`: Pixi'VN JSON names every animation itself (see below).
+
+All times are in seconds. Use `loop true` to repeat indefinitely.
 
 ```ink title="ink/start.ink"
 === start ===
 # show alien
-# animate alien angle 360 options spring \{"bounce":0.2\} loop true loopDelay 0.2
+# animate alien angle 360 spring \{"bounce":0.2\} loop true loopDelay 0.2
 # pause
 -> DONE
 ```
 
-Common patterns: move (`xAlign`/`yAlign` keyframes), rotate (`angle`), fade (`alpha`), zoom
+Common patterns: move (`xAlign`/`yAlign`), rotate (`angle`), fade (`alpha`), zoom
 (`scaleX`/`scaleY` toward `0`), mirror (`scaleX` toward `-1` then back to `1`).
+
+### Edit ink animations from the AnimatorKit editor
+
+Every animation, effect and transition that a step starts gets the Anime.js id
+`"{label id} - {name} - {step index}"`, where the name is the effect or transition (`shake`,
+`movein`, ...) or `animate`, for example `"start - shake - 4"`. The AnimatorKit editor lists them by
+that id. To save the edits back into the `.ink` files, enable the `animatorKit` option of the Vite
+plugin (dev server only):
+
+```ts title="vite.config.ts"
+vitePluginInk({ inkGlob: "./ink/**/*.ink", animatorKit: true });
+```
+
+When the editor saves, the plugin compiles the files matched by `inkGlob`, finds that step of that
+label, rewrites only its tag in the `.ink` file and recompiles it; changes to animations written in
+TypeScript go to the editor as usual. The hashtag commands must be registered in the Vite server too,
+which a project does when its content files call `addBaseHashtagCommands()`. A save fails, with the
+reason shown in the editor, when:
+
+- the same tag is written twice in the knot, or a step starts two animations with the same name:
+  make them differ;
+- the new value is code, not a literal (a function, `utils.*`, ...);
+- the id is one Pixi'VN derives from a transition (`"start - dissolve - 4 (old out)"`): edit the
+  transition itself instead;
+- the `.ink` file changed since the game loaded it: reload the game and edit again.
+
+The step that played the animation is not run again: go back and continue to see the saved values.
 
 ## Effects (shake and other articulated animations)
 

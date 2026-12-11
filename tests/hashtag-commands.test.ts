@@ -135,18 +135,17 @@ test("convertOperation rejects shake with odd params", () => {
     expect(HashtagCommands.convertOperation(["shake", "bg", "x"], step)).toBeUndefined();
 });
 
-test("convertOperation maps animate with keyframes and options key/value params", () => {
+test("convertOperation maps animate with properties and options in one list", () => {
     const step = {} as unknown as PixiVNJsonLabelStep;
     expect(
         HashtagCommands.convertOperation(
-            ["animate", "bg", "x", "100", "y", "200", "options", "duration", "3"],
+            ["animate", "bg", "x", "100", "duration", "3", "ease", "outQuad"],
             step,
         ),
     ).toEqual({
         alias: "bg",
         type: "animate",
-        keyframes: { x: 100, y: 200 },
-        options: { duration: 3 },
+        props: { x: 100, duration: 3, ease: "outQuad" },
     });
 });
 
@@ -155,31 +154,48 @@ test("convertOperation maps animate with no params", () => {
     expect(HashtagCommands.convertOperation(["animate", "bg"], step)).toEqual({
         alias: "bg",
         type: "animate",
-        keyframes: {},
-        options: {},
+        props: {},
     });
 });
 
-test("convertOperation maps animate with only keyframes, no options section", () => {
-    const step = {} as unknown as PixiVNJsonLabelStep;
-    expect(HashtagCommands.convertOperation(["animate", "bg", "angle", "90"], step)).toEqual({
-        alias: "bg",
-        type: "animate",
-        keyframes: { angle: 90 },
-        options: {},
-    });
-});
-
-test("convertOperation maps animate with empty keyframes and options keyword", () => {
+test("convertOperation maps the deprecated options form into one props object", () => {
     const step = {} as unknown as PixiVNJsonLabelStep;
     expect(
+        HashtagCommands.convertOperation(
+            ["animate", "bg", "x", "100", "y", "200", "options", "duration", "3"],
+            step,
+        ),
+    ).toEqual({ alias: "bg", type: "animate", props: { x: 100, y: 200, duration: 3 } });
+    expect(
         HashtagCommands.convertOperation(["animate", "bg", "options", "duration", "3"], step),
-    ).toEqual({
-        alias: "bg",
-        type: "animate",
-        keyframes: {},
-        options: { duration: 3 },
+    ).toEqual({ alias: "bg", type: "animate", props: { duration: 3 } });
+});
+
+test("only the options form of animate uses the deprecated handler", () => {
+    expect(HashtagCommands.findMapper(["animate", "bg", "x", "1", "options", "duration", "1"])?.opts).toMatchObject({
+        name: "Animate with options",
+        deprecated: true,
     });
+    expect(HashtagCommands.findMapper(["animate", "bg", "x", "1", "duration", "1"])?.opts).toMatchObject({
+        name: "Animate",
+    });
+    expect(HashtagCommands.findMapper(["animate", "bg", "x", "1"])?.opts.deprecated).toBeUndefined();
+});
+
+test("getDeprecatedHashtagCommands reports the line and the hint of a deprecated form", () => {
+    const source = ["# animate bg x 1 duration 1", "Hello", "# animate bg x 1 options duration 1"].join("\n");
+    const issues = InkCompiler.getDeprecatedHashtagCommands(source);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ line: 3, name: "Animate with options" });
+    expect(issues[0].hint).toContain("without `options`");
+});
+
+test("getDeprecatedHashtagCommands ignores a command that a current handler also accepts", () => {
+    // "Show image with source" (deprecated, positional source) also validates these, but they are
+    // the current form of "Show image".
+    const source = ["# show image hero source heroTex x 650 y 200", "# show image hero x 10"].join("\n");
+    expect(HashtagCommands.findMapper(HashtagCommands.convertTagTolist(source.split("\n")[0].slice(2)))?.opts.deprecated).toBe(true);
+    expect(InkCompiler.getDeprecatedHashtagCommands(source)).toEqual([]);
 });
 
 test("convertOperation rejects animate with duplicate options keyword", () => {
@@ -915,4 +931,29 @@ test("convertOperation maps new transitions on show and remove", () => {
         step,
     ) as any;
     expect(remove.transition).toEqual({ type: "noisedissolveout" });
+});
+
+test("animate reads list values: keyframes, quoted strings and tweens", () => {
+    const step = {} as unknown as PixiVNJsonLabelStep;
+    const convert = (tag: string) =>
+        HashtagCommands.convertOperation(HashtagCommands.convertTagTolist(tag), step);
+    expect(convert("animate hero alpha [0, 1] x [0 100 0] duration 1")).toEqual({
+        alias: "hero",
+        type: "animate",
+        props: { alpha: [0, 1], x: [0, 100, 0], duration: 1 },
+    });
+    expect(convert('animate hero tint ["red", "blue"] y [{ to: 10, duration: 0.2 }, { to: 0 }]')).toEqual({
+        alias: "hero",
+        type: "animate",
+        props: { tint: ["red", "blue"], y: [{ to: 10, duration: 0.2 }, { to: 0 }] },
+    });
+    expect(convert("animate hero alpha [0, 1 duration 1")).toBeUndefined();
+});
+
+test("list values are written back so that they read the same", () => {
+    const props = { alpha: [0, 1], y: [{ to: 10, duration: 0.2 }, { to: 0 }], tint: ["red"] };
+    const tokens = HashtagCommands.convertObjToListString(props);
+    expect(HashtagCommands.convertListStringToObj(HashtagCommands.convertTagTolist(tokens.join(" ")))).toEqual(
+        props,
+    );
 });

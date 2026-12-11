@@ -1038,6 +1038,41 @@ export namespace InkCompiler {
     }
 
     /**
+     * Lists every hashtag command of an Ink source, with its 1-based `line`, the raw `command` text
+     * (everything after `#` on that line) and its `tokens`.
+     *
+     * @param source Raw Ink source text to scan.
+     */
+    export function getHashtagCommands(source: string): HashtagCommandOccurrence[] {
+        return extractHashtagCommands(source);
+    }
+
+    /**
+     * Finds the hashtag commands that the registered `.addMapper()` handlers convert with a handler
+     * marked `deprecated` (see {@link HashtagCommands.findMapper}), and that no current handler
+     * accepts: they still work, but should be rewritten in the current form.
+     *
+     * @param source Raw Ink source text to scan.
+     * @returns One entry per deprecated occurrence: its 1-based `line`, the raw `command`, its
+     *          `tokens`, the `name` of the deprecated handler and, when its description starts
+     *          with `**Deprecated**:`, the `hint` that follows.
+     */
+    export function getDeprecatedHashtagCommands(
+        source: string,
+    ): (HashtagCommandOccurrence & { name: string; hint?: string })[] {
+        return extractHashtagCommands(source).flatMap((occurrence) => {
+            const mapper = HashtagCommands.findMapper(occurrence.tokens);
+            if (!mapper?.opts.deprecated) return [];
+            // A command that a current handler also accepts is written in a current form.
+            if (HashtagCommands.findMapper(occurrence.tokens, { skipDeprecated: true })) return [];
+            const hint = mapper.opts.description
+                ?.match(/^\*\*Deprecated\*\*:\s*(.+)$/m)?.[1]
+                ?.trim();
+            return [{ ...occurrence, name: mapper.opts.name, hint }];
+        });
+    }
+
+    /**
      * Among every hashtag command {@link getUnknownHashtagCommands} would flag as unrecognized,
      * finds the ones that are a very likely typo of a registered `"zod"`-validated command instead
      * of something genuinely unknown — a distraction error (`# shwo image bg` for `# show image

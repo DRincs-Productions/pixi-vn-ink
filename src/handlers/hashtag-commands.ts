@@ -6,9 +6,9 @@ import type {
 import { logger } from "@/utils/log-utility";
 import { registerAnimatedSpriteMappers } from "./animated-sprite";
 import { TRANSITION_TYPES } from "./canvas-transitions";
-import type { StepLabelProps } from "@drincs/pixi-vn";
+import type { ImageSprite, StepLabelProps } from "@drincs/pixi-vn";
 import type {
-    PixiVNJsonCanvasAnimate,
+    PixiVNJsonAnimate,
     PixiVNJsonCanvasEffect,
     PixiVNJsonLabelStep,
     PixiVNJsonMediaTransiotions,
@@ -305,6 +305,27 @@ export namespace HashtagCommands {
         });
         return list;
     }
+    /**
+     * Finds the `.addMapper()` handler that {@link convertOperation} would use for a token list: the most
+     * recently registered one whose validation (refinements included) matches.
+     * @param list The tokens of the Hashtag-Command, as returned by {@link convertTagTolist}.
+     * @param options.skipDeprecated When `true`, ignores the handlers marked `deprecated`.
+     * @returns The handler and its options, or `undefined` if no mapper matches.
+     */
+    export function findMapper(
+        list: string[],
+        options: { skipDeprecated?: boolean } = {},
+    ): { fn: MapperHandler; opts: HashtagHandlerOptions } | undefined {
+        return mapperHandlers.find(({ opts: { validation, deprecated } }) => {
+            if (options.skipDeprecated && deprecated) return false;
+            if (validation instanceof RegExp) {
+                validation.lastIndex = 0;
+                return validation.test(list.join(" "));
+            }
+            return validation instanceof ZodType && validation.safeParse(list).success;
+        });
+    }
+
     export function convertOperation(
         list: string[],
         step: PixiVNJsonLabelStep,
@@ -322,20 +343,10 @@ export namespace HashtagCommands {
             silent?: boolean;
         },
     ): PixiVNJsonOperation | undefined {
-        // Try each registered mapper whose validation matches the raw token list.
-        // The first match wins; its return value (including undefined) is used directly.
-        for (const mapper of mapperHandlers) {
-            const { validation } = mapper.opts;
-            let matches = false;
-            if (validation instanceof RegExp) {
-                matches = validation.test(list.join(" "));
-            } else if (validation instanceof ZodType) {
-                const result = validation.safeParse(list);
-                matches = result.success;
-            }
-            if (matches) {
-                return mapper.fn(list, step);
-            }
+        // The first mapper whose validation matches wins; its return value (including undefined) is used directly.
+        const mapper = findMapper(list);
+        if (mapper) {
+            return mapper.fn(list, step);
         }
 
         if (!options?.silent) {
@@ -353,50 +364,100 @@ export namespace HashtagCommands {
      * into object:
      * { "duration": 3, "x": 2, "y": 3, "name": "C J", "surname": "Smith", "position": { x: 2, y 3 } }
      */
+    /**
+     * Groups a `<key> <value> …` token list into its pairs. A value is a single token, or a list
+     * between `[` and `]` (e.g. `alpha [0, 1]`, the tokens `[`, `0,`, `1`, `]`), nested lists included.
+     * @returns The `[key, valueTokens]` pairs, or `undefined` if the list is not made of pairs.
+     */
+    export function groupKeyValueTokens(list: string[]): [string, string[]][] | undefined {
+        const pairs: [string, string[]][] = [];
+        let index = 0;
+        while (index < list.length) {
+            const key = list[index];
+            if (index + 1 >= list.length || key === "[" || key === "]") return undefined;
+            index++;
+            if (list[index] !== "[") {
+                pairs.push([key, [list[index]]]);
+                index++;
+                continue;
+            }
+            const start = index;
+            let depth = 0;
+            do {
+                if (list[index] === "[") depth++;
+                else if (list[index] === "]") depth--;
+                index++;
+            } while (depth > 0 && index < list.length);
+            if (depth !== 0) return undefined;
+            pairs.push([key, list.slice(start, index)]);
+        }
+        return pairs;
+    }
+
+    /** The JSON5 text of a list value (`[`, `0,`, `1`, `]`): its tokens, separated by commas. */
+    function listValueJson(tokens: string[]): string {
+        let text = "";
+        for (const token of tokens) {
+            if (token === "[" || token === "]") {
+                text = token === "]" ? text.replace(/,$/, "") + token : text + token;
+                continue;
+            }
+            const items = token.split(/^,|,$/).filter((item) => item !== "");
+            for (const item of items) {
+                if (text !== "" && !text.endsWith("[") && !text.endsWith(",")) text += ",";
+                text += valueJson(item);
+            }
+            if (token.endsWith(",")) text += text.endsWith(",") ? "" : ",";
+        }
+        return text.replace(/,\]/g, "]");
+    }
+
+    /** The JSON5 text of a single value token. */
+    function valueJson(item: string): string {
+        switch (item) {
+            case "null":
+            case "undefined":
+            case "true":
+            case "false":
+                return item;
+            default:
+                if (containExtraDoubleQuotes(item)) {
+                    return `"${removeExtraDoubleQuotes(item)}"`;
+                } else if (item.startsWith("{") && item.endsWith("}")) {
+                    return item;
+                } else if (item.startsWith('"') && item.endsWith('"')) {
+                    return item;
+                } else if (!Number.isNaN(parseFloat(item))) {
+                    return item;
+                }
+                return `"${item}"`;
+        }
+    }
+
     export function convertListStringToObj(list: string[]): Record<string, unknown> {
+        return parseListStringToObj(list, false);
+    }
+
+    /** {@link convertListStringToObj}, without logging its errors when `silent` is true. */
+    function parseListStringToObj(list: string[], silent: boolean): Record<string, unknown> {
         if (list.length === 0) {
             return {};
         }
-        if (list.length % 2 !== 0) {
-            logger.error("The props list must have a pair number of elements", list);
+        const pairs = groupKeyValueTokens(list);
+        if (!pairs) {
+            if (!silent) logger.error("The props list must have a pair number of elements", list);
             throw new Error("The props list must have a pair number of elements");
         }
-        let objJson: string = "{";
-        list.forEach((item, index) => {
-            if (index % 2 === 0) {
-                objJson += `"${item}": `;
-            } else {
-                switch (item) {
-                    case "null":
-                    case "undefined":
-                    case "true":
-                    case "false":
-                        objJson += `${item}`;
-                        break;
-                    default:
-                        if (containExtraDoubleQuotes(item)) {
-                            item = removeExtraDoubleQuotes(item);
-                            objJson += `"${item}"`;
-                        } else if (item.startsWith("{") && item.endsWith("}")) {
-                            objJson += `${item}`;
-                        } else if (item.startsWith('"') && item.endsWith('"')) {
-                            objJson += `${item}`;
-                        } else if (!Number.isNaN(parseFloat(item))) {
-                            objJson += `${item}`;
-                        } else {
-                            objJson += `"${item}"`;
-                        }
-                }
-                if (index < list.length - 1) {
-                    objJson += ", ";
-                }
-            }
-        });
-        objJson += "}";
+        const objJson = `{${pairs
+            .map(
+                ([key, value]) =>
+                    `"${key}": ${value.length === 1 ? valueJson(value[0]) : listValueJson(value)}`,
+            )
+            .join(", ")}}`;
         try {
             return JSON5.parse(objJson);
         } catch (e) {
-            logger.error("Error parsing ink json", objJson);
+            if (!silent) logger.error("Error parsing ink json", objJson);
             throw e;
         }
     }
@@ -423,7 +484,10 @@ export namespace HashtagCommands {
             const candidates = propValueCandidates(value);
             const token = candidates.find((candidate) => {
                 try {
-                    const back = convertListStringToObj(convertTagTolist(`${key} ${candidate}`));
+                    const back = parseListStringToObj(
+                        convertTagTolist(`${key} ${candidate}`),
+                        true,
+                    );
                     return sameJson(back, { [key]: value });
                 } catch {
                     return false;
@@ -485,8 +549,24 @@ export namespace HashtagCommands {
             const escaped = value.replaceAll('"', '\\"');
             return [value, `"${escaped}"`, `"\\"${escaped}\\""`];
         }
+        if (Array.isArray(value)) return [listValueText(value), json5Text(value)];
         if (value !== null && typeof value === "object") return [json5Text(value)];
         return [String(value)];
+    }
+
+    /** `[0, 1]` as Ink text: `[0, 1]`, with lists and plain values written as {@link convertListStringToObj} reads them. */
+    function listValueText(value: unknown[]): string {
+        return `[${value
+            .map((item) =>
+                Array.isArray(item)
+                    ? listValueText(item)
+                    : typeof item === "string"
+                      ? JSON.stringify(item)
+                      : item !== null && typeof item === "object"
+                        ? json5Text(item)
+                        : String(item),
+            )
+            .join(", ")}]`;
     }
 
     function removeExtraDoubleQuotes(value: string): string {
@@ -1354,7 +1434,10 @@ Plays a sound with an explicit source URL and optional key/value properties.
                     validation: z
                         .tuple([z.literal(effectType), z.string()])
                         .rest(z.string())
-                        .refine((arr) => (arr.length - 2) % 2 === 0),
+                        .refine(
+                            (arr) =>
+                                HashtagCommands.groupKeyValueTokens(arr.slice(2)) !== undefined,
+                        ),
                 },
             );
         }
@@ -1362,27 +1445,30 @@ Plays a sound with an explicit source URL and optional key/value properties.
         HashtagCommands.addMapper(
             (list) => {
                 const commandList = list.slice(2);
-                let keyframesList = commandList;
-                let optionsList: string[] = [];
-                if (commandList.includes("options")) {
-                    const optionsIndex = commandList.indexOf("options");
-                    keyframesList = commandList.slice(0, optionsIndex);
-                    optionsList = commandList.slice(optionsIndex + 1);
-                }
-                const animate: PixiVNJsonCanvasAnimate = {
+                const optionsIndex = commandList.indexOf("options");
+                const animate: PixiVNJsonAnimate<ImageSprite> = {
                     alias: list[1],
                     type: "animate",
-                    keyframes: HashtagCommands.convertListStringToObj(keyframesList),
-                    options: HashtagCommands.convertListStringToObj(optionsList),
+                    props: {
+                        ...HashtagCommands.convertListStringToObj(
+                            commandList.slice(0, optionsIndex),
+                        ),
+                        ...HashtagCommands.convertListStringToObj(
+                            commandList.slice(optionsIndex + 1),
+                        ),
+                    },
                 };
                 return animate;
             },
             {
-                name: "Animate",
-                description: `Animates a canvas alias with Pixi'VN's Anime.js keyframes and options. Both sections use key/value pairs and all times are in seconds.
+                name: "Animate with options",
+                deprecated: true,
+                description: `**Deprecated**: write the properties and the options together, without \`options\`: \`# animate <alias> [<key> <value> …]\`.
+
+Animates a canvas alias: the properties to animate, then \`options\` and the options of the animation. All times are in seconds.
 
 \`\`\`ink
-# animate <alias> [<key> <value> …] [options <key> <value> …]
+# animate <alias> [<key> <value> …] options [<key> <value> …]
 \`\`\``,
                 validation: z
                     .tuple([z.literal("animate"), z.string()])
@@ -1390,15 +1476,42 @@ Plays a sound with an explicit source URL and optional key/value properties.
                     .refine((arr) => {
                         const commandList = arr.slice(2);
                         const optionsIndex = commandList.indexOf("options");
-                        if (optionsIndex === -1) {
-                            return commandList.length % 2 === 0;
-                        }
-                        if (commandList.lastIndexOf("options") !== optionsIndex) {
-                            return false;
-                        }
-                        const keyframesList = commandList.slice(0, optionsIndex);
-                        const optionsList = commandList.slice(optionsIndex + 1);
-                        return keyframesList.length % 2 === 0 && optionsList.length % 2 === 0;
+                        return (
+                            optionsIndex !== -1 &&
+                            commandList.lastIndexOf("options") === optionsIndex &&
+                            HashtagCommands.groupKeyValueTokens(
+                                commandList.slice(0, optionsIndex),
+                            ) !== undefined &&
+                            HashtagCommands.groupKeyValueTokens(
+                                commandList.slice(optionsIndex + 1),
+                            ) !== undefined
+                        );
+                    }),
+            },
+        );
+
+        HashtagCommands.addMapper(
+            (list) => {
+                const animate: PixiVNJsonAnimate<ImageSprite> = {
+                    alias: list[1],
+                    type: "animate",
+                    props: HashtagCommands.convertListStringToObj(list.slice(2)),
+                };
+                return animate;
+            },
+            {
+                name: "Animate",
+                description: `Animates a canvas alias with Pixi'VN's Anime.js animations, like \`canvas.animate\`: the properties to animate and the options of the animation (\`duration\`, \`delay\`, \`ease\`, \`loop\`, \`id\`, ...) are key/value pairs of the same list. All times are in seconds.
+
+\`\`\`ink
+# animate <alias> [<key> <value> …]
+\`\`\``,
+                validation: z
+                    .tuple([z.literal("animate"), z.string()])
+                    .rest(z.string())
+                    .refine((arr) => {
+                        const pairs = HashtagCommands.groupKeyValueTokens(arr.slice(2));
+                        return pairs !== undefined && pairs.every(([key]) => key !== "options");
                     }),
             },
         );

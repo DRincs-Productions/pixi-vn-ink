@@ -40,7 +40,7 @@ Always consult the official ink documentation when touching parsing, conversion 
 Standard ink is the baseline; anything that deviates from it must be documented. When you add or change such behaviour, update this list **and** the relevant skill.
 
 - **Hashtag commands**: tags starting with `#` can run Pixi’VN operations (`# show image …`, `# shake …`, `# play sound …`, `# jump`, …) with optional transitions (`with dissolve|fade|…`) and effects. Custom ones are registered through `HashtagCommands`. See `skills/hashtag-commands` and `skills/canvas`.
-- **Canvas animation with Pixi’VN 1.10.0** uses Anime.js options in `# animate` and in transition/effect props. Keep times in seconds and forward the values to Pixi’VN JSON. See `skills/migration/v1.5.0.md`.
+- **Canvas animation with Pixi’VN 1.11.0**: `# animate <alias>` takes properties and Anime.js options in one list (the `options` keyword is deprecated) and compiles to `{ type: "animate", alias, props }`. Keep times in seconds. See `skills/migration/v1.5.0.md` and `skills/migration/v1.6.0.md`.
 - **Output is Pixi’VN JSON**, not a live inkjs `Story`: ink is converted to labels/steps and run by `@drincs/pixi-vn-json`, so the game state (variables, history, save/load) is managed by Pixi’VN, not by inkjs.
 - **Knots/stitches become Pixi’VN labels**; diverts, tunnels, threads, and `-> END`/`-> DONE` are mapped to label opening/closing semantics.
 - **JSON to Ink stitches**: sibling stitch labels are emitted under one knot header. Nested label paths are currently rejected. See `skills/getting-started`.

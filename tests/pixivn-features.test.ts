@@ -525,10 +525,9 @@ test("effect image", async () => {
                         {
                             alias: "bg",
                             type: "animate",
-                            keyframes: {
+                            props: {
                                 angle: 90,
                             },
-                            options: {},
                             $origin: "animate bg angle 90",
                         },
                     ],
@@ -539,11 +538,9 @@ test("effect image", async () => {
                         {
                             alias: "bg",
                             type: "animate",
-                            keyframes: {
+                            props: {
                                 x: 100,
                                 y: 200,
-                            },
-                            options: {
                                 duration: 3,
                             },
                             $origin: "animate bg x 100 y 200 options duration 3",
@@ -600,8 +597,7 @@ test("effect image with params", async () => {
                         {
                             alias: "bg",
                             type: "animate",
-                            keyframes: {},
-                            options: { duration: 0.5, spring: { bounce: 0.2 }, loop: true, loopDelay: 0.2 },
+                            props: { duration: 0.5, spring: { bounce: 0.2 }, loop: true, loopDelay: 0.2 },
                             $origin: 'animate bg options duration 0.5 spring {"bounce":0.2} loop true loopDelay 0.2',
                         },
                     ],

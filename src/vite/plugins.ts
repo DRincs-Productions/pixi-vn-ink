@@ -10,6 +10,7 @@ import {
 import { TextReplaces, type PixiVNJson } from "@drincs/pixi-vn-json";
 import { PIXIVNJSON_SCHEMA_URL } from "@drincs/pixi-vn-json/constants";
 import type { ValidateFunction } from "ajv";
+import { createAnimatorKitSaveMiddleware } from "./animatorkit-save";
 import { ErrorType } from "inkjs/compiler/Parser/ErrorType";
 import fs from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
@@ -201,6 +202,19 @@ function logUnknownHashtagCommands(
     if (unknownCommands.length > 0) {
         logWarning(`Hashtag command metadata is available via ${INK_DEV_API_HASHTAG_COMMANDS}.`);
     }
+}
+
+/** Warns about hashtag commands written in a deprecated form — see {@link InkCompiler.getDeprecatedHashtagCommands}. */
+function logDeprecatedHashtagCommands(
+    source: string,
+    logWarning: (message: string, line?: number) => void,
+): void {
+    InkCompiler.getDeprecatedHashtagCommands(source).forEach(({ command, line, name, hint }) => {
+        logWarning(
+            `Hashtag command "# ${command}" is deprecated (${name})${hint ? `: ${hint}` : "."}`,
+            line,
+        );
+    });
 }
 
 /**
@@ -395,6 +409,21 @@ export interface VitePluginInkOptions {
      * @example ["alice", "james"]
      */
     characters?: readonly string[];
+    /**
+     * Saves the edits of the [AnimatorKit editor](https://animejs.com/documentation/editor/getting-started/installation)
+     * to the `.ink` files matched by {@link VitePluginInkOptions.inkGlob} (dev server only).
+     *
+     * A hashtag command with a unique `id` (`# animate hero y 180 duration 0.8 id "intro - hero lift"`, an effect
+     * or a transition with an `id`) can then be edited in the editor: Save writes the edited values back into that
+     * command, in its current form. Edits of animations written in JavaScript/TypeScript are still saved there
+     * by the editor.
+     *
+     * It answers the editor's save request before the editor itself, so it depends on how the editor saves: if
+     * a new version of the editor saves differently, turn it off.
+     *
+     * @default false
+     */
+    animatorKit?: boolean;
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -488,7 +517,8 @@ function readBody(req: IncomingMessage): Promise<string> {
  * ```
  */
 export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
-    const { inkGlob, inkJsonOutputPattern, inkJsonManifestPath, characters } = options ?? {};
+    const { inkGlob, inkJsonOutputPattern, inkJsonManifestPath, characters, animatorKit } =
+        options ?? {};
     const hasInkJsonManifestMode = Boolean(inkJsonOutputPattern);
     let resolvedConfig: ResolvedConfig | undefined;
     let hashtagCommandsStore: InkHashtagCommandInfo[] = [];
@@ -526,13 +556,15 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
         const hashtagInfo: SsrHandlerInfo[] = HashtagCommands.info();
         const textReplaceInfo: SsrReplaceInfo[] = TextReplaces.info() as SsrReplaceInfo[];
 
-        hashtagCommandsStore = hashtagInfo.map(({ name, description, validation, deprecated, keySchemas }) => ({
-            name,
-            description,
-            validation: serializeValidation(validation),
-            deprecated,
-            keySchemas,
-        }));
+        hashtagCommandsStore = hashtagInfo.map(
+            ({ name, description, validation, deprecated, keySchemas }) => ({
+                name,
+                description,
+                validation: serializeValidation(validation),
+                deprecated,
+                keySchemas,
+            }),
+        );
         textReplacesStore = textReplaceInfo.map(({ name, description, validation, type }) => ({
             name,
             description,
@@ -813,6 +845,12 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
                     { timestamp: true },
                 ),
             );
+            logDeprecatedHashtagCommands(source, (message, line) =>
+                resolvedConfig!.logger.warn(
+                    `${line !== undefined ? `${matchedFile}:${line}` : matchedFile}: ${message}`,
+                    { timestamp: true },
+                ),
+            );
             logUnknownDivertTargets(source, knownLabelsForExport, (message, line) =>
                 resolvedConfig!.logger.warn(
                     `${line !== undefined ? `${matchedFile}:${line}` : matchedFile}: ${message}`,
@@ -884,97 +922,118 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
             await syncExternalLabelsToPixivn(pixivnPlugin);
         },
 
-        configureServer(server) {
-            devServer = server;
-            server.middlewares.use(async (req, res, next) => {
-                const url = req.url;
-                const method = req.method;
+        configureServer: {
+            // Before the AnimatorKit editor's own middleware, which answers its save requests too.
+            order: "pre",
+            handler(server) {
+                devServer = server;
+                server.middlewares.use(async (req, res, next) => {
+                    const url = req.url;
+                    const method = req.method;
 
-                if (url === INK_DEV_API_HASHTAG_COMMANDS) {
-                    if (method === "GET") {
-                        res.setHeader("Content-Type", "application/json");
-                        res.end(JSON.stringify(hashtagCommandsStore));
-                        return;
-                    }
-                    if (method === "POST") {
-                        try {
-                            const body = await readBody(req);
-                            hashtagCommandsStore = JSON.parse(body) as InkHashtagCommandInfo[];
-                            res.statusCode = 204;
-                            res.end();
-                        } catch (error) {
-                            resolvedConfig?.logger.warn(
-                                `${PLUGIN_PREFIX} Invalid JSON body for POST ${INK_DEV_API_HASHTAG_COMMANDS}: ${String(error)}`,
-                                { timestamp: true },
-                            );
-                            res.statusCode = 400;
-                            res.end();
+                    if (url === INK_DEV_API_HASHTAG_COMMANDS) {
+                        if (method === "GET") {
+                            res.setHeader("Content-Type", "application/json");
+                            res.end(JSON.stringify(hashtagCommandsStore));
+                            return;
                         }
-                        return;
-                    }
-                }
-
-                if (url === INK_DEV_API_INFO) {
-                    if (method === "GET") {
-                        res.setHeader("Content-Type", "application/json");
-                        const info: InkLibraryInfo = {
-                            version: PIXI_VN_INK_VERSION,
-                            schemaUrl: PIXIVNJSON_SCHEMA_URL,
-                        };
-                        res.end(JSON.stringify(info));
-                        return;
-                    }
-                }
-
-                if (url === INK_DEV_API_TEXT_REPLACES) {
-                    if (method === "GET") {
-                        res.setHeader("Content-Type", "application/json");
-                        res.end(JSON.stringify(textReplacesStore));
-                        return;
-                    }
-                    if (method === "POST") {
-                        try {
-                            const body = await readBody(req);
-                            textReplacesStore = JSON.parse(body) as InkTextReplaceInfo[];
-                            res.statusCode = 204;
-                            res.end();
-                        } catch (error) {
-                            resolvedConfig?.logger.warn(
-                                `${PLUGIN_PREFIX} Invalid JSON body for POST ${INK_DEV_API_TEXT_REPLACES}: ${String(error)}`,
-                                { timestamp: true },
-                            );
-                            res.statusCode = 400;
-                            res.end();
+                        if (method === "POST") {
+                            try {
+                                const body = await readBody(req);
+                                hashtagCommandsStore = JSON.parse(body) as InkHashtagCommandInfo[];
+                                res.statusCode = 204;
+                                res.end();
+                            } catch (error) {
+                                resolvedConfig?.logger.warn(
+                                    `${PLUGIN_PREFIX} Invalid JSON body for POST ${INK_DEV_API_HASHTAG_COMMANDS}: ${String(error)}`,
+                                    { timestamp: true },
+                                );
+                                res.statusCode = 400;
+                                res.end();
+                            }
+                            return;
                         }
-                        return;
                     }
-                }
 
-                next();
-            });
+                    if (url === INK_DEV_API_INFO) {
+                        if (method === "GET") {
+                            res.setHeader("Content-Type", "application/json");
+                            const info: InkLibraryInfo = {
+                                version: PIXI_VN_INK_VERSION,
+                                schemaUrl: PIXIVNJSON_SCHEMA_URL,
+                            };
+                            res.end(JSON.stringify(info));
+                            return;
+                        }
+                    }
 
-            const pixivnPlugin = getPixivnPlugin(server.config.plugins);
+                    if (url === INK_DEV_API_TEXT_REPLACES) {
+                        if (method === "GET") {
+                            res.setHeader("Content-Type", "application/json");
+                            res.end(JSON.stringify(textReplacesStore));
+                            return;
+                        }
+                        if (method === "POST") {
+                            try {
+                                const body = await readBody(req);
+                                textReplacesStore = JSON.parse(body) as InkTextReplaceInfo[];
+                                res.statusCode = 204;
+                                res.end();
+                            } catch (error) {
+                                resolvedConfig?.logger.warn(
+                                    `${PLUGIN_PREFIX} Invalid JSON body for POST ${INK_DEV_API_TEXT_REPLACES}: ${String(error)}`,
+                                    { timestamp: true },
+                                );
+                                res.statusCode = 400;
+                                res.end();
+                            }
+                            return;
+                        }
+                    }
 
-            void Promise.all(getContentLoadedPromises(server.config.plugins))
-                .then(async () => {
-                    await syncStores();
-                    await exportInkJsonFiles();
-                    await syncExternalLabelsToPixivn(pixivnPlugin);
-                })
-                .catch((error) => {
-                    const normalizedError =
-                        error instanceof Error ? error : new Error(String(error));
-                    resolvedConfig?.logger.error(
-                        `${PLUGIN_PREFIX} Failed to export Ink JSON files during server initialization or restart.`,
-                        { error: normalizedError, timestamp: true },
+                    next();
+                });
+
+                const pixivnPlugin = getPixivnPlugin(server.config.plugins);
+
+                void Promise.all(getContentLoadedPromises(server.config.plugins))
+                    .then(async () => {
+                        await syncStores();
+                        await exportInkJsonFiles();
+                        await syncExternalLabelsToPixivn(pixivnPlugin);
+                    })
+                    .catch((error) => {
+                        const normalizedError =
+                            error instanceof Error ? error : new Error(String(error));
+                        resolvedConfig?.logger.error(
+                            `${PLUGIN_PREFIX} Failed to export Ink JSON files during server initialization or restart.`,
+                            { error: normalizedError, timestamp: true },
+                        );
+                    });
+
+                const onReload = pixivnPlugin?.api?.onReload;
+                if (onReload)
+                    onReload(() => {
+                        void syncStores().then(() => scheduleReexport());
+                    });
+                if (animatorKit && inkGlob) {
+                    server.middlewares.use(
+                        createAnimatorKitSaveMiddleware({
+                            getInkFiles: () =>
+                                glob(getRootRelativeInkGlob(inkGlob), {
+                                    absolute: true,
+                                    cwd: server.config.root,
+                                    onlyFiles: true,
+                                }),
+                            onWrite: (file, line) =>
+                                server.config.logger.info(
+                                    `AnimatorKit: saved ${path.relative(server.config.root, file)}:${line}`,
+                                    { timestamp: true },
+                                ),
+                        }),
                     );
-                });
-
-            const onReload = pixivnPlugin?.api?.onReload;
-            if (onReload)
-                onReload(() => {
-                    void syncStores().then(() => scheduleReexport());
-                });
+                }
+            },
         },
 
         resolveId(id) {
@@ -1030,6 +1089,12 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
                             ),
                         );
                         logHashtagKeySchemaIssues(source, hashtagCommandsStore, (message, line) =>
+                            server.config.logger.warn(
+                                `${line !== undefined ? `${file}:${line}` : file}: ${message}`,
+                                { timestamp: true },
+                            ),
+                        );
+                        logDeprecatedHashtagCommands(source, (message, line) =>
                             server.config.logger.warn(
                                 `${line !== undefined ? `${file}:${line}` : file}: ${message}`,
                                 { timestamp: true },
@@ -1127,6 +1192,9 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
                 this.warn({ message, loc: line !== undefined ? { line, column: 0 } : undefined }),
             );
             logHashtagKeySchemaIssues(source, hashtagCommandsStore, (message, line) =>
+                this.warn({ message, loc: line !== undefined ? { line, column: 0 } : undefined }),
+            );
+            logDeprecatedHashtagCommands(source, (message, line) =>
                 this.warn({ message, loc: line !== undefined ? { line, column: 0 } : undefined }),
             );
             const pixivnLabelsT = getPixivnPlugin(resolvedConfig?.plugins)?.api?.labels ?? [];

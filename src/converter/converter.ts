@@ -879,7 +879,8 @@ function hasMatchingNarrationTag(step: PixiVNJsonLabelStep): boolean {
     );
 }
 
-function escapeInkTagText(value: string): string {
+/** Escapes the text of a Hashtag-Command so Ink reads it back unchanged after `# `. */
+export function escapeInkTagText(value: string): string {
     return escapeInkText(value)
         .replace(/#/g, "\\#")
         .replace(/\/\//g, "\\/\\/")

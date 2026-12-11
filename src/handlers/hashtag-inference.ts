@@ -91,16 +91,10 @@ function candidates(operation: Operation): Tokens[] {
     }
     if (typeof type !== "string" || typeof alias !== "string") return result;
 
-    // `# <effect> <alias> [<key> <value> …]` and `# animate <alias> <keyframes> options <options>`
+    // `# <effect> <alias> [<key> <value> …]` and `# animate <alias> [<key> <value> …]`
     if (operationType === undefined) {
         if (type === "animate") {
-            const options = props(operation.options);
-            unique(
-                ["animate"],
-                aliasWords.slice(0, 1),
-                props(operation.keyframes),
-                options.length ? ["options", ...options] : [],
-            );
+            unique(["animate"], aliasWords.slice(0, 1), props(operation.props));
         } else {
             unique([type], aliasWords.slice(0, 1), props(operation.props));
         }
@@ -116,12 +110,15 @@ function candidates(operation: Operation): Tokens[] {
             unique(base, text, props(operation.props), transition(operation.transition));
         } else if (operationType === "show" && type === "imagecontainer") {
             const urls = Array.isArray(operation.urls) ? operation.urls : [];
-            unique(
-                base,
-                ["[", ...urls.map((url) => word(url).slice(-1)[0] ?? ""), "]"],
-                props(operation.props),
-                transition(operation.transition),
-            );
+            // Bare urls first (as usually written by hand), quoted ones when a url needs it.
+            for (const pick of [0, -1]) {
+                unique(
+                    base,
+                    ["[", ...urls.map((url) => word(url).at(pick) ?? ""), "]"],
+                    props(operation.props),
+                    transition(operation.transition),
+                );
+            }
         } else if (operationType === "show" && type === "asprite") {
             unique(
                 base,
@@ -149,6 +146,23 @@ function candidates(operation: Operation): Tokens[] {
     return result;
 }
 
+/**
+ * The deprecated `{ type: "animate", keyframes, options }` shape as the current
+ * `{ type: "animate", props }` one, which is what `# animate` produces.
+ */
+function withCurrentAnimateShape(operation: PixiVNJsonOperation): PixiVNJsonOperation {
+    const value = operation as unknown as Operation;
+    if (value.type !== "animate" || !("keyframes" in value)) return operation;
+    const { keyframes, options, ...rest } = value;
+    return {
+        ...rest,
+        props: {
+            ...(isPlainObject(keyframes) ? keyframes : {}),
+            ...(isPlainObject(options) ? options : {}),
+        },
+    } as unknown as PixiVNJsonOperation;
+}
+
 function reproduces(text: string, operation: unknown): boolean {
     try {
         const list = HashtagCommands.convertTagTolist(text);
@@ -172,6 +186,7 @@ function reproduces(text: string, operation: unknown): boolean {
  * `$origin` is ignored here: callers should use it first when the operation has one.
  */
 export function inferHashtagCommand(operation: PixiVNJsonOperation): string | undefined {
+    operation = withCurrentAnimateShape(operation);
     for (const options of HashtagCommands.info()) {
         if (!options.reverse) continue;
         let text: string | undefined;

@@ -47,6 +47,8 @@ This is the exact configuration the official `pixi-vn-react-template` ships. Wha
 - **`inkJsonManifestPath`** — where the generated `manifest.json` (listing every exported JSON file's
   URL, for bulk loading) is written; defaults to `manifest.json` inside the output directory if
   omitted.
+- **`animatorKit`** (optional, dev server only) — lets the AnimatorKit editor save animations, transitions
+  and effects back into their `.ink` tags (see **pixi-vn-ink-canvas**).
 
 Wire it up once in the app entry point — with this configuration, **no manual `importInkText` call is
 needed**: initial load and every future hot-reload are both handled by the listener.

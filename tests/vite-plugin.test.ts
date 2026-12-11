@@ -879,7 +879,9 @@ describe("vitePluginInk dev API", () => {
             },
             config: { plugins: [] },
         };
-        plugin.configureServer?.(fakeServer as any);
+        const configureServer = plugin.configureServer;
+        const configure = typeof configureServer === "function" ? configureServer : configureServer?.handler;
+        configure?.call({} as any, fakeServer as any);
 
         const server = makeTestServer(middleware);
         servers.push(server);
@@ -1229,5 +1231,25 @@ describe("vitePluginInk dev API", () => {
         expect(
             warnings.some((message) => message.includes(path.join(root, "ink", "start.ink").replaceAll("\\", "/"))),
         ).toBe(false);
+    });
+});
+
+describe("vitePluginInk animatorKit option", () => {
+    function registeredMiddlewares(options: Parameters<typeof vitePluginInk>[0]) {
+        const plugin = vitePluginInk(options);
+        const middlewares: unknown[] = [];
+        const fakeServer = { middlewares: { use: (fn: unknown) => middlewares.push(fn) }, config: { plugins: [], root: "." } };
+        const configureServer = plugin.configureServer;
+        expect(typeof configureServer).toBe("object");
+        // runs before the AnimatorKit editor's middleware, which answers the same save request
+        expect((configureServer as { order?: string }).order).toBe("pre");
+        (configureServer as { handler: (server: unknown) => void }).handler.call({}, fakeServer);
+        return middlewares;
+    }
+
+    it("adds the save middleware only when animatorKit is on and inkGlob is set", () => {
+        expect(registeredMiddlewares({ inkGlob: "./ink/**/*.ink" })).toHaveLength(1);
+        expect(registeredMiddlewares({ animatorKit: true })).toHaveLength(1);
+        expect(registeredMiddlewares({ inkGlob: "./ink/**/*.ink", animatorKit: true })).toHaveLength(2);
     });
 });

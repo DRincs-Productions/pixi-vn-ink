@@ -1,7 +1,7 @@
 import { convertInkToJson, convertJsonToInk } from "@/converter";
-import { addBaseHashtagCommands, HashtagCommands } from "@/handlers";
+import { addBaseHashtagCommands, HashtagCommands, inferHashtagCommand } from "@/handlers";
 import { PIXIVNJSON_SCHEMA_URL, type PixiVNJson, type PixiVNJsonOperation } from "@drincs/pixi-vn-json";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import z from "zod";
 
 beforeAll(() => {
@@ -100,8 +100,39 @@ const operations: Record<string, PixiVNJsonOperation> = {
     "pause (clean dialogue)": { type: "dialogue", operationType: "clean" },
     "request input": { type: "input", operationType: "request", valueType: "number", defaultValue: 18 },
     "shake effect": { type: "shake", alias: "bg", props: { duration: 3 } } as PixiVNJsonOperation,
+    "sway effect with props": {
+        type: "sway",
+        alias: "bg",
+        props: { duration: 2, strength: 4 },
+    } as PixiVNJsonOperation,
+    "animate with a keyframe list": {
+        type: "animate",
+        alias: "hero",
+        props: { y: 180, alpha: [0, 1], duration: 0.8, ease: "outQuad" },
+    } as PixiVNJsonOperation,
+    "show image with transition props": {
+        type: "image",
+        operationType: "show",
+        alias: "hero",
+        url: "hero",
+        transition: { type: "movein", props: { direction: "left", duration: 0.5 } },
+    },
     "pause video": { type: "video", operationType: "pause", alias: "clip" },
 };
+
+test("infers the current # animate form for the deprecated keyframes/options shape", () => {
+    const ink = convertJsonToInk(
+        jsonWith({
+            type: "animate",
+            alias: "hero",
+            keyframes: { x: 100 },
+            options: { duration: 2 },
+        } as PixiVNJsonOperation),
+        { inferHashtagCommands: true },
+    );
+    expect(ink).toContain("# animate hero x 100 duration 2");
+    expect(ink).not.toContain("options");
+});
 
 for (const [name, operation] of Object.entries(operations)) {
     test(`infers the Hashtag-Command for: ${name}`, () => {
@@ -197,4 +228,24 @@ test("throws a path-specific error when no Hashtag-Command reproduces the operat
             { inferHashtagCommands: true },
         ),
     ).toThrow("labels.start[0].operations[0]");
+});
+
+test("writes a string with spaces without logging the failed unquoted attempts", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+        expect(HashtagCommands.convertObjToListString({ ease: "steps(4) - out" })).toEqual([
+            "ease",
+            '"steps(4) - out"',
+        ]);
+        expect(error).not.toHaveBeenCalled();
+    } finally {
+        error.mockRestore();
+    }
+});
+
+test("writes image container urls bare, and quotes only the ones that need it", () => {
+    const show = (urls: string[]) =>
+        inferHashtagCommand({ type: "imagecontainer", operationType: "show", alias: "james", urls } as PixiVNJsonOperation);
+    expect(show(["m01-body", "m01-eyes"])).toBe("show imagecontainer james [ m01-body m01-eyes ]");
+    expect(show(["m01-body", "eyes smile"])).toBe('show imagecontainer james [ m01-body "eyes smile" ]');
 });
