@@ -82,7 +82,7 @@ describe("vitePluginInk", () => {
             inkJsonOutputPattern: "./public/ink-json/[path][name].json",
         });
 
-        plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
+        await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
         await plugin.buildStart?.call(undefined);
 
@@ -125,7 +125,7 @@ describe("vitePluginInk", () => {
         });
 
         const logger = makeLogger();
-        plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public"), logger));
+        await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public"), logger));
 
         await plugin.buildStart?.call(undefined);
 
@@ -173,7 +173,7 @@ describe("vitePluginInk", () => {
         });
 
         const logger = makeLogger();
-        plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public"), logger));
+        await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public"), logger));
 
         try {
             await plugin.buildStart?.call(undefined);
@@ -204,7 +204,7 @@ describe("vitePluginInk", () => {
             inkJsonOutputPattern: "./public/ink-json/[path][name].json",
         });
 
-        plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
+        await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
         await plugin.buildStart?.call(undefined);
 
@@ -242,7 +242,7 @@ describe("vitePluginInk", () => {
             inkJsonOutputPattern: "./generated/ink-json/[path][name].json",
         });
 
-        plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
+        await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
         await plugin.buildStart?.call(undefined);
 
@@ -276,7 +276,7 @@ describe("vitePluginInk", () => {
             inkJsonManifestPath: "./public/ink-manifest.json",
         });
 
-        plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
+        await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
         await plugin.buildStart?.call(undefined);
 
@@ -308,7 +308,7 @@ describe("vitePluginInk", () => {
             inkJsonOutputPattern: "./generated/by-file/[file]-from-[dir][name].json",
         });
 
-        plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
+        await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
         await plugin.buildStart?.call(undefined);
 
@@ -351,7 +351,7 @@ describe("vitePluginInk", () => {
             inkJsonOutputPattern: "./generated/[dir][name].json",
         });
 
-        plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
+        await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
         await plugin.buildStart?.call(undefined);
 
@@ -390,7 +390,7 @@ describe("vitePluginInk", () => {
             inkJsonOutputPattern: "./public/ink-json/[path][name].json",
         });
 
-        plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
+        await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
         await plugin.buildStart?.call(undefined);
         const loaded = await plugin.load?.("\0virtual:pixi-vn-ink");
@@ -422,7 +422,7 @@ describe("vitePluginInk", () => {
             inkJsonOutputPattern: "./public/ink-json/[path][name].json",
         });
 
-        plugin.configResolved?.(
+        await plugin.configResolved?.(
             makeResolvedConfig(root, path.join(root, "public"), makeLogger(), [
                 {
                     name: "vite-plugin-pixi-vn",
@@ -462,7 +462,7 @@ describe("vitePluginInk", () => {
         });
 
         // No vite-plugin-pixi-vn present: the explicit option is the only character source.
-        plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
+        await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
         await plugin.buildStart?.call(undefined);
         const loaded = await plugin.load?.("\0virtual:pixi-vn-ink");
@@ -478,12 +478,14 @@ describe("vitePluginInk", () => {
             inkJsonOutputPattern: "./generated/[name].json",
         });
 
-        expect(() =>
-            plugin.configResolved?.({
-                root: "/tmp/project",
-                publicDir: "/tmp/project/public",
-            } as ResolvedConfig),
-        ).toThrow("must be rooted in Vite `root`");
+        await expect(
+            Promise.resolve().then(() =>
+                plugin.configResolved?.({
+                    root: "/tmp/project",
+                    publicDir: "/tmp/project/public",
+                } as ResolvedConfig),
+            ),
+        ).rejects.toThrow("must be rooted in Vite `root`");
     });
 
     it("hotUpdate for .ink includes inkJson in payload when json export is enabled", async () => {
@@ -506,7 +508,7 @@ describe("vitePluginInk", () => {
         });
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (plugin.configResolved as any)?.(makeResolvedConfig(root, path.join(root, "public"), logger as any));
+        await (plugin.configResolved as any)?.(makeResolvedConfig(root, path.join(root, "public"), logger as any));
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await (plugin.buildStart as any)?.call(undefined);
 
@@ -550,7 +552,7 @@ describe("vitePluginInk", () => {
         });
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (plugin.configResolved as any)?.(makeResolvedConfig(root, path.join(root, "public"), logger as any));
+        await (plugin.configResolved as any)?.(makeResolvedConfig(root, path.join(root, "public"), logger as any));
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await (plugin.buildStart as any)?.call(undefined);
 
@@ -591,7 +593,7 @@ describe("vitePluginInk", () => {
             inkJsonOutputPattern: "./public/ink-json/[path][name].json",
         });
 
-        plugin.configResolved?.(
+        await plugin.configResolved?.(
             makeResolvedConfig(root, path.join(root, "public"), makeLogger(), [
                 {
                     name: "vite-plugin-pixi-vn",
@@ -648,7 +650,7 @@ describe("vitePluginInk", () => {
             inkJsonOutputPattern: "./public/ink-json/[path][name].json",
         });
 
-        plugin.configResolved?.(
+        await plugin.configResolved?.(
             makeResolvedConfig(root, path.join(root, "public"), makeLogger(), [
                 {
                     name: "vite-plugin-pixi-vn",
@@ -671,13 +673,12 @@ describe("vitePluginInk", () => {
         ]);
     });
 
-    it("syncs external ink labels before `contentLoaded` resolves, without exporting JSON yet", async () => {
-        // Regression test: `vite-plugin-pixi-vn` can take a while to resolve `contentLoaded`
-        // during `vite build` (it spins up a whole secondary Vite server to load content). A
-        // build-time type-checker (e.g. `vite-plugin-checker`) can run its one-shot check well
-        // before that resolves and fail the build on an Ink label it doesn't know about yet. So
-        // `setExternalLabels` must fire as soon as `buildStart` runs — it must not wait on
-        // `contentLoaded` — even though the JSON export (which needs character data) still does.
+    it("syncs external ink labels in configResolved, before any buildStart and without exporting JSON", async () => {
+        // Regression test: Vite runs the `buildStart` hooks of all plugins in parallel, and a
+        // build-time type checker (e.g. `vite-plugin-checker`) starts its one-shot check there.
+        // `configResolved` is awaited before any `buildStart`, so the Ink label ids must already
+        // be synced to `vite-plugin-pixi-vn` when it resolves; the JSON export (which needs
+        // character data) still waits for `contentLoaded` in `buildStart`.
         const root = await createTempProject();
         tempDirectories.push(root);
 
@@ -700,7 +701,7 @@ describe("vitePluginInk", () => {
             inkJsonOutputPattern: "./public/ink-json/[path][name].json",
         });
 
-        plugin.configResolved?.(
+        await plugin.configResolved?.(
             makeResolvedConfig(root, path.join(root, "public"), makeLogger(), [
                 {
                     name: "vite-plugin-pixi-vn",
@@ -710,18 +711,15 @@ describe("vitePluginInk", () => {
         );
 
         const jsonPath = path.join(root, "public", "ink-json", "start.json");
-        const buildStartPromise = plugin.buildStart?.call(undefined);
-
-        // Give buildStart a chance to run past its synchronous/microtask work; `contentLoaded`
-        // is still pending, so JSON export must not have run yet — but the label sync must have.
-        await new Promise((resolve) => setTimeout(resolve, 10));
         expect(setExternalLabels).toHaveBeenCalledWith("ink", ["start"]);
         await expect(fs.access(jsonPath)).rejects.toThrow();
 
+        const buildStartPromise = plugin.buildStart?.call(undefined);
         resolveContentLoaded();
         await buildStartPromise;
 
         await expect(fs.access(jsonPath)).resolves.toBeUndefined();
+        expect(setExternalLabels).toHaveBeenCalledTimes(1);
     });
 
     it("buildStart waits for vite-plugin-nqtr's contentLoaded too, not just vite-plugin-pixi-vn's", async () => {
@@ -746,7 +744,7 @@ describe("vitePluginInk", () => {
             resolveNqtrContentLoaded = resolve;
         });
 
-        plugin.configResolved?.(
+        await plugin.configResolved?.(
             makeResolvedConfig(root, path.join(root, "public"), makeLogger(), [
                 { name: "vite-plugin-pixi-vn", api: { contentLoaded: Promise.resolve() } },
                 { name: "vite-plugin-nqtr", api: { contentLoaded: nqtrContentLoaded } },
@@ -780,7 +778,7 @@ describe("vitePluginInk", () => {
             inkJsonOutputPattern: "./public/ink-json/[path][name].json",
         });
 
-        plugin.configResolved?.(
+        await plugin.configResolved?.(
             makeResolvedConfig(root, path.join(root, "public"), makeLogger(), [
                 {
                     name: "vite-plugin-pixi-vn",
@@ -1101,7 +1099,7 @@ describe("vitePluginInk dev API", () => {
         });
 
         const logger = makeLogger();
-        plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public"), logger));
+        await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public"), logger));
 
         await plugin.buildStart?.call(undefined);
 
@@ -1177,7 +1175,7 @@ describe("vitePluginInk dev API", () => {
         });
 
         const logger = makeLogger();
-        plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public"), logger));
+        await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public"), logger));
 
         await plugin.buildStart?.call(undefined);
 
@@ -1216,7 +1214,7 @@ describe("vitePluginInk dev API", () => {
         });
 
         const logger = makeLogger();
-        plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public"), logger));
+        await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public"), logger));
 
         await plugin.buildStart?.call(undefined);
 

@@ -871,7 +871,7 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
         name: "vite-plugin-ink",
         enforce: "pre",
 
-        configResolved(config) {
+        async configResolved(config) {
             resolvedConfig = config;
             managedInkJsonOutputDirectory = undefined;
             managedInkJsonManifestPath = undefined;
@@ -908,13 +908,16 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
                     );
                 }
             }
+            // Vite runs the `buildStart` hooks of all plugins in parallel, so a type checker that
+            // starts there (e.g. `vite-plugin-checker` in `vite build`) could check the label ids
+            // before they are synced. `configResolved` is awaited before any `buildStart`, and
+            // its first `await` lets `vite-plugin-pixi-vn` resolve its config before the sync.
+            externalInkLabelIdsStore = await computeInkLabelIdsFast();
+            await syncExternalLabelsToPixivn(getPixivnPlugin(config.plugins));
         },
 
         async buildStart() {
             const pixivnPlugin = getPixivnPlugin(resolvedConfig?.plugins);
-
-            externalInkLabelIdsStore = await computeInkLabelIdsFast();
-            await syncExternalLabelsToPixivn(pixivnPlugin);
 
             await Promise.all(getContentLoadedPromises(resolvedConfig?.plugins));
             await syncStores();
