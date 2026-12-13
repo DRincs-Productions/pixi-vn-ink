@@ -97,14 +97,15 @@ npx skills@latest add DRincs-Productions/pixi-vn-ink@latest --skill '*' --agent 
 
 Available skills:
 
-- `getting-started` (skill `pixi-vn-ink`) — the index of the skill set: skill map, installation, the Vite plugin, dev-server debugging, translation files, and core ink syntax as used in Pixi'VN
-- `characters` — dialogue attribution, name substitution, emotions
-- `input` — `# request input` prompts
-- `pause-continue` — `# pause` and `<># continue`
-- `markup` — Markdown/HTML/CSS in dialogue text
-- `canvas` — every canvas hashtag command
-- `sound` — every sound hashtag command
-- `assets` — `# load`/`# lazyload`
-- `text-replacement` — `[key]` substitution
-- `hashtag-commands` — writing a custom hashtag command instead of an ink function
-- `migration` — upgrading an existing project to the current version
+- [pixi-vn-ink](skills/getting-started/SKILL.md) — the index of the skill set: skill map, installation, the Vite plugin, dev-server debugging, and core ink syntax as used in Pixi'VN
+- [pixi-vn-ink-characters](skills/characters/SKILL.md) — dialogue attribution, name substitution, emotions
+- [pixi-vn-ink-input](skills/input/SKILL.md) — `# request input` prompts
+- [pixi-vn-ink-pause-continue](skills/pause-continue/SKILL.md) — `# pause` and `<># continue`
+- [pixi-vn-ink-markup](skills/markup/SKILL.md) — Markdown/HTML/CSS in dialogue text
+- [pixi-vn-ink-canvas](skills/canvas/SKILL.md) — every canvas hashtag command
+- [pixi-vn-ink-sound](skills/sound/SKILL.md) — every sound hashtag command
+- [pixi-vn-ink-assets](skills/assets/SKILL.md) — `# load`/`# lazyload`
+- [pixi-vn-ink-text-replacement](skills/text-replacement/SKILL.md) — `[key]` substitution
+- [pixi-vn-ink-hashtag-commands](skills/hashtag-commands/SKILL.md) — writing a custom hashtag command instead of an ink function
+- [pixi-vn-ink-translation](skills/translation/SKILL.md) — generating and updating the narration translation files
+- [pixi-vn-ink-migration](skills/migration/SKILL.md) — upgrading an existing project to the current version
