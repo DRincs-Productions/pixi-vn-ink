@@ -205,6 +205,10 @@ import { narration } from "@drincs/pixi-vn";
 await narration.call("start", {}); // "start" is the ink knot above
 ```
 
+A choice inside a stitch can divert back to that stitch with `-> stitch_name`.
+This re-enters the stitch at its first step, even when Ink compiles the target
+as a relative path through anonymous containers.
+
 ### Diverting in the same step
 
 By default a divert runs in the *next* step, so the diverted content only appears once the flow
