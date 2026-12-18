@@ -53,3 +53,24 @@ export interface InkLibraryInfo {
      */
     schemaUrl: string;
 }
+
+export interface InkBranchEdge {
+    from: string;
+    file: string;
+    /** Zero-based step index in the compiled PixiVN label. */
+    step: number;
+    kind: "choice" | "jump" | "call";
+    /** A literal label ID, or null if the target is evaluated at runtime. */
+    to: string | null;
+    /** Whether the edge is inside a compiled conditional branch or alternative. */
+    conditional: boolean;
+    resolution: "ink" | "dynamic" | "unresolved";
+}
+
+/** JSON response from GET /__pixi-vn-ink/branch-map. File paths are relative to the Vite root. */
+export interface InkBranchMap {
+    labels: { id: string; file: string }[];
+    edges: InkBranchEdge[];
+    /** Files that could not be read or converted. */
+    failedFiles: string[];
+}

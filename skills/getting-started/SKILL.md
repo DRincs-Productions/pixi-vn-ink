@@ -111,12 +111,27 @@ actually registered — use them instead of reading handler source files or trus
 | `GET /__pixi-vn-ink/hashtag-commands` | every registered hashtag command: name, description, validation rule |
 | `GET /__pixi-vn-ink/text-replaces` | every registered `[key]` text-replace handler, same shape |
 | `GET /__pixi-vn-ink/info` | `{ version, schemaUrl }`: the running `@drincs/pixi-vn-ink` version and the `PixiVNJson` schema URL of the installed `@drincs/pixi-vn-json` |
+| `GET /__pixi-vn-ink/branch-map` | Compiled Ink labels and possible transitions from the files matched by `inkGlob` |
 | `GET /__pixi-vn/labels`, `GET /__pixi-vn/characters` | from the core `vitePluginPixivn` (see the core `pixi-vn` skill): every label id — **ink knots included** — and the registered characters, e.g. to check a divert target or a `[characterId]` |
 
 ```bash
 curl http://localhost:5173/__pixi-vn-ink/hashtag-commands
 curl http://localhost:5173/__pixi-vn-ink/info
+curl http://localhost:5173/__pixi-vn-ink/branch-map
 ```
+
+The branch map works with `inkGlob` even without `inkJsonOutputPattern`. It reads
+the current Ink files and returns `labels`, `edges` and `failedFiles`. Each edge
+identifies the source label (`from`), relative file path, zero-based compiled
+step, target (`to`), and transition kind (`choice`, `jump` or `call`). Generated
+choice bodies and gathers can appear as labels. Edges inside conditional branches
+or alternatives have `conditional: true`.
+
+An edge's `resolution` is `ink` if its target appears in the map, `unresolved` if
+its literal target is absent, or `dynamic` if the target is evaluated at runtime
+(`to: null`). Check `failedFiles` before relying on a partial map. Use the map to
+plan routes and `Game.testing` to check which are playable in a given state,
+including flows initiated by TypeScript.
 
 Each `validation` is serialized as `{ type: "regexp", source, flags }`, `{ type: "zod", schema }` (a
 JSON Schema) or `{ type: "literal", value }` — enough to know exactly which `# ...` shapes a handler

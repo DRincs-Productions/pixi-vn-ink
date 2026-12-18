@@ -73,6 +73,8 @@ declare module "*.ink" {
 
 The JSDoc API reference for this library is available at [jsdocs.pixi-vn.com/pixi-vn-ink](https://jsdocs.pixi-vn.com/pixi-vn-ink).
 
+To map Ink narrative branches, run the Vite dev server with `vitePluginInk({ inkGlob: "./ink/**/*.ink" })` and request `GET /__pixi-vn-ink/branch-map`. The JSON response maps choices, diverts and tunnel calls between compiled Ink labels. [Dev-server API guide](skills/getting-started/SKILL.md#the-dev-server-api)
+
 ## Agent Skills
 
 Pixi'VN ships a set of [Agent Skills](https://www.skills.sh/) that teach AI coding assistants how to correctly use each part of the engine.

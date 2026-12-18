@@ -3,6 +3,7 @@ import { HashtagCommands } from "@/handlers/hashtag-commands";
 import { InkCompiler } from "@/parser";
 import type { InkValidationInfo } from "@/parser/types";
 import {
+    INK_DEV_API_BRANCH_MAP,
     INK_DEV_API_HASHTAG_COMMANDS,
     INK_DEV_API_INFO,
     INK_DEV_API_TEXT_REPLACES,
@@ -20,6 +21,7 @@ import { glob } from "tinyglobby";
 import type { Plugin, ResolvedConfig, ViteDevServer } from "vite";
 import { toJSONSchema, type ZodType } from "zod";
 import { version as PIXI_VN_INK_VERSION } from "../../package.json";
+import { createInkBranchMap } from "./branch-map";
 import type { InkHashtagCommandInfo, InkLibraryInfo, InkTextReplaceInfo } from "./info-types";
 
 const PLUGIN_PREFIX = pc.cyan("(pixi-vn-ink)");
@@ -933,6 +935,59 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
                 server.middlewares.use(async (req, res, next) => {
                     const url = req.url;
                     const method = req.method;
+
+                    if (url === INK_DEV_API_BRANCH_MAP && method === "GET") {
+                        res.setHeader("Content-Type", "application/json");
+                        res.setHeader("Cache-Control", "no-store");
+                        try {
+                            const { root } = server.config;
+                            const files = inkGlob
+                                ? await glob(getRootRelativeInkGlob(inkGlob), {
+                                      cwd: root,
+                                      onlyFiles: true,
+                                  })
+                                : [];
+                            const stories: { file: string; story: PixiVNJson }[] = [];
+                            const failedFiles: string[] = [];
+                            for (const file of files.sort()) {
+                                const relativeFile = normalizeSlashes(file);
+                                try {
+                                    const source = await fs.readFile(
+                                        path.resolve(root, file),
+                                        "utf-8",
+                                    );
+                                    const story = convertInkToJson(source, { characters });
+                                    if (story) {
+                                        stories.push({ file: relativeFile, story });
+                                        continue;
+                                    }
+                                } catch (error) {
+                                    server.config.logger.error(
+                                        `${PLUGIN_PREFIX} Could not map Ink branches in "${relativeFile}".`,
+                                        {
+                                            error:
+                                                error instanceof Error
+                                                    ? error
+                                                    : new Error(String(error)),
+                                        },
+                                    );
+                                }
+                                failedFiles.push(relativeFile);
+                            }
+                            res.end(JSON.stringify(createInkBranchMap(stories, failedFiles)));
+                        } catch (error) {
+                            server.config.logger.error(
+                                `${PLUGIN_PREFIX} Could not map Ink branches.`,
+                                {
+                                    error:
+                                        error instanceof Error ? error : new Error(String(error)),
+                                },
+                            );
+                            res.statusCode = 500;
+                            res.end(JSON.stringify({ error: "Could not map Ink branches." }));
+                        }
+                        return;
+                    }
 
                     if (url === INK_DEV_API_HASHTAG_COMMANDS) {
                         if (method === "GET") {
