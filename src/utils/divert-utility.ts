@@ -1,5 +1,57 @@
 import { CHOISE_LABEL_KEY_SEPARATOR } from "@/constant";
 
+export function resolveRelativeDiverts<T extends unknown[]>(root: T): T {
+    function visit(container: unknown[], path: string[]): unknown[] {
+        return container.map((item, index) => {
+            if (Array.isArray(item)) {
+                const metadata: unknown = item.at(-1);
+                const name =
+                    metadata && typeof metadata === "object" && "#n" in metadata
+                        ? String(metadata["#n"])
+                        : String(index);
+                return visit(item, [...path, name]);
+            }
+            if (!item || typeof item !== "object") {
+                return item;
+            }
+
+            return Object.fromEntries(
+                Object.entries(item).map(([key, value]) => {
+                    if (Array.isArray(value)) {
+                        return [key, visit(value, [...path, key])];
+                    }
+                    if (
+                        (key !== "->" && key !== "->t->") ||
+                        ("var" in item && item.var) ||
+                        typeof value !== "string" ||
+                        !value.startsWith(".^")
+                    ) {
+                        return [key, value];
+                    }
+
+                    // The first parent component leaves the divert itself. Further
+                    // components climb the Ink containers, including anonymous ones.
+                    const target = [...path];
+                    for (const component of value.split(".").slice(2)) {
+                        if (component === "^") {
+                            target.pop();
+                        } else {
+                            target.push(component);
+                        }
+                    }
+                    // Keep the mapper's existing handling of internal weave paths.
+                    const isNamedTarget = target.every(
+                        (part) => /^\w+$/.test(part) && !/^\d+$/.test(part),
+                    );
+                    return [key, target.length && isNamedTarget ? target.join(".") : value];
+                }),
+            );
+        });
+    }
+
+    return visit(root, []) as T;
+}
+
 export function getLabelByStandardDivert(divertName: string, labelKey: string): string | undefined {
     // .^.^.10.s
     if (divertName.endsWith(".s")) {

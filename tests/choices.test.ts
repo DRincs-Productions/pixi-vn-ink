@@ -1329,3 +1329,61 @@ You arrest Mr Jefferson.
 
     expectJsonInkRoundTrip(expected);
 });
+
+test("A repeatable choice diverts back to its own stitch", () => {
+    const expected: PixiVNJson = {
+        $schema: PIXIVNJSON_SCHEMA_URL,
+        labels: {
+            intro_test: [
+                { dialogue: "Intro." },
+                { labelToOpen: { type: "jump", label: "intro_test_|_long_menu_name" } },
+            ],
+            "intro_test_|_long_menu_name": [
+                {
+                    choices: [
+                        {
+                            text: "A",
+                            label: "intro_test_|_long_menu_name_|_c-0",
+                            props: {},
+                            type: "call",
+                        },
+                    ],
+                },
+            ],
+            "intro_test_|_long_menu_name_|_c-0": [
+                { dialogue: "Text A." },
+                { labelToOpen: { type: "jump", label: "intro_test_|_long_menu_name" } },
+            ],
+        },
+    };
+
+    expect(convertInkToJson(`
+=== intro_test ===
+Intro.
+-> long_menu_name
+
+= long_menu_name
++ [A]
+    Text A.
+    -> long_menu_name
+`)).toEqual(expected);
+    expectJsonInkRoundTrip(expected);
+});
+
+test("A tunnel inside a choice calls its own stitch", () => {
+    const result = convertInkToJson(`
+=== intro_test ===
+Intro.
+-> long_menu_name
+
+= long_menu_name
++ [A]
+    Text A.
+    -> long_menu_name ->
+    -> DONE
+`);
+    expect(result?.labels?.["intro_test_|_long_menu_name_|_c-0"]).toContainEqual({
+        labelToOpen: { type: "call", label: "intro_test_|_long_menu_name" },
+    });
+    expectJsonInkRoundTrip(result);
+});

@@ -12,6 +12,7 @@ import { parseLabel } from "@/mapper/label-parser";
 import { type ConditionalList, parserSwitch } from "@/mapper/switch-parser";
 import type { MapperSharedType } from "@/mapper/types";
 import { getSetValue } from "@/mapper/value-utility";
+import { resolveRelativeDiverts } from "@/utils/divert-utility";
 import { logger } from "@/utils/log-utility";
 import { PIXIVNJSON_SCHEMA_URL } from "@drincs/pixi-vn-json/constants";
 import type {
@@ -95,7 +96,7 @@ export namespace InkMapper {
         try {
             const label: PixiVNJsonLabels = {};
 
-            findLabel(story, label, shared);
+            findLabel(resolveRelativeDiverts(story), label, shared);
 
             return label;
         } catch (e) {
