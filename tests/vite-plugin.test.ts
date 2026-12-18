@@ -1,11 +1,17 @@
 import { HashtagCommands } from "@/handlers/hashtag-commands";
 import { convertInkToJson } from "@/loader";
 import {
+    INK_DEV_API_BRANCH_MAP,
     INK_DEV_API_HASHTAG_COMMANDS,
     INK_DEV_API_INFO,
     INK_DEV_API_TEXT_REPLACES,
 } from "@/vite/costants";
-import type { InkHashtagCommandInfo, InkLibraryInfo, InkTextReplaceInfo } from "@/vite/info-types";
+import type {
+    InkBranchMap,
+    InkHashtagCommandInfo,
+    InkLibraryInfo,
+    InkTextReplaceInfo,
+} from "@/vite/info-types";
 import { vitePluginInk } from "@/vite/plugins";
 import fs from "node:fs/promises";
 import http from "node:http";
@@ -860,12 +866,12 @@ describe("vitePluginInk dev API", () => {
         servers.length = 0;
     });
 
-    function startPlugin(): Promise<{
+    function startPlugin(root?: string): Promise<{
         server: http.Server;
         middleware: MiddlewareFn;
         plugin: ReturnType<typeof vitePluginInk>;
     }> {
-        const plugin = vitePluginInk();
+        const plugin = vitePluginInk(root ? { inkGlob: "*.ink" } : {});
         let middleware!: MiddlewareFn;
 
         // Capture the middleware registered via server.middlewares.use(fn)
@@ -875,7 +881,7 @@ describe("vitePluginInk dev API", () => {
                     middleware = fn;
                 },
             },
-            config: { plugins: [] },
+            config: { plugins: [], root, logger: makeLogger() },
         };
         const configureServer = plugin.configureServer;
         const configure = typeof configureServer === "function" ? configureServer : configureServer?.handler;
@@ -891,6 +897,90 @@ describe("vitePluginInk dev API", () => {
             server.listen(0, "127.0.0.1", () => resolve({ server, middleware, plugin }));
         });
     }
+
+    it("GET branch-map reports conditional choices and diverts without requiring JSON exports", async () => {
+        const root = await createTempProject();
+        try {
+            await fs.writeFile(path.join(root, "story.ink"), `
+VAR ready = true
+VAR destination = -> start
+
+=== start ===
++ {ready} [Go]
+    { ready:
+        -> other
+    - else:
+        -> destination
+    }
++ [External] -> outside
++ [Tunnel]
+    -> side ->
+    -> END
+
+=== side ===
+Inside the tunnel.
+->->
+`);
+            await fs.writeFile(path.join(root, "other.ink"), "=== other ===\nOther.\n-> END\n");
+            await fs.writeFile(path.join(root, "broken.ink"), "=== broken ===\n{\n");
+            const { server } = await startPlugin(root);
+            const response = await request(server, "GET", INK_DEV_API_BRANCH_MAP);
+            expect(response.status).toBe(200);
+            const map: InkBranchMap = JSON.parse(response.body);
+            expect(map.failedFiles).toEqual(["broken.ink"]);
+            expect(map.labels).toEqual(
+                expect.arrayContaining([
+                    { id: "start", file: "story.ink" },
+                    { id: "other", file: "other.ink" },
+                ]),
+            );
+            expect(map.edges).toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({
+                        from: "start",
+                        kind: "choice",
+                        to: "start_|_c-0",
+                        conditional: true,
+                        resolution: "ink",
+                    }),
+                    expect.objectContaining({
+                        from: "start_|_c-0",
+                        kind: "jump",
+                        to: "other",
+                        conditional: true,
+                        resolution: "ink",
+                    }),
+                    expect.objectContaining({
+                        from: "start_|_c-0",
+                        kind: "jump",
+                        to: null,
+                        conditional: true,
+                        resolution: "dynamic",
+                    }),
+                    expect.objectContaining({
+                        from: "start_|_c-1",
+                        kind: "jump",
+                        to: "outside",
+                        resolution: "unresolved",
+                    }),
+                    expect.objectContaining({
+                        from: "start_|_c-2",
+                        kind: "call",
+                        to: "side",
+                        resolution: "ink",
+                    }),
+                ]),
+            );
+            await fs.unlink(path.join(root, "other.ink"));
+            const updated = await request(server, "GET", INK_DEV_API_BRANCH_MAP);
+            expect(JSON.parse(updated.body).edges).toContainEqual(
+                expect.objectContaining({ to: "other", resolution: "unresolved" }),
+            );
+            expect((await request(server, "POST", INK_DEV_API_BRANCH_MAP)).status).toBe(404);
+        } finally {
+            await fs.rm(root, { force: true, recursive: true });
+        }
+    });
 
     function createTransformContext(infos: string[]) {
         return {

@@ -62,3 +62,6 @@ export const INK_DEV_API_TEXT_REPLACES = "/__pixi-vn-ink/text-replaces";
  * ```
  */
 export const INK_DEV_API_INFO = "/__pixi-vn-ink/info";
+
+/** Read-only dev-server endpoint for the compiled Ink branching map. */
+export const INK_DEV_API_BRANCH_MAP = "/__pixi-vn-ink/branch-map";
