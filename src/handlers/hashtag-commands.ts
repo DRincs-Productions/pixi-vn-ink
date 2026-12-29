@@ -805,6 +805,25 @@ export function addBaseHashtagCommands(options: BaseHashtagCommandsOptions = {})
         return z.string();
     }
 
+    /**
+     * Validation for `# <verb> <type> <alias> [<key> <value> …]`: the alias must be a known asset
+     * alias, unless the properties (before any `with`) give the URL with `source <url>`, in which
+     * case the alias only names the element and can be anything.
+     */
+    function aliasOrSourceSchema(verb: string, type: string, ids: readonly string[] | undefined) {
+        return z
+            .tuple([z.literal(verb), z.literal(type), z.string()])
+            .rest(z.string())
+            .refine((arr) => {
+                if (!ids || ids.length === 0 || ids.includes(arr[2])) return true;
+                const rest = arr.slice(3);
+                const withIndex = rest.indexOf("with");
+                const props = withIndex === -1 ? rest : rest.slice(0, withIndex);
+                const pairs = HashtagCommands.groupKeyValueTokens(props);
+                return pairs?.some(([key]) => key === "source") ?? false;
+            });
+    }
+
     if (includeNarration) {
         HashtagCommands.addMapper(
             (list: string[], step: PixiVNJsonLabelStep) => {
@@ -1117,10 +1136,9 @@ export function addBaseHashtagCommands(options: BaseHashtagCommandsOptions = {})
 # play sound <alias> [<key> <value> …]
 # play sound <alias> source <url> [<key> <value> …]
 \`\`\``,
-                validation: z
-                    .tuple([z.literal("play"), z.literal("sound"), idSchema(options.assetAliasIds)])
-                    .rest(z.string())
-                    .refine((arr) => (arr.length - 3) % 2 === 0),
+                validation: aliasOrSourceSchema("play", "sound", options.assetAliasIds).refine(
+                    (arr) => (arr.length - 3) % 2 === 0,
+                ),
             },
         );
 
@@ -1530,9 +1548,7 @@ Animates a canvas alias: the properties to animate, then \`options\` and the opt
 # show image <alias> [<key> <value> …] [with dissolve|fade|movein|moveout|zoomin|zoomout|pushin|pushout|wipein|wipeout|irisin|irisout|splitin|splitout|blurin|blurout|pixelatein|pixelateout|flashin|flashout|glitchin|glitchout|twistin|twistout|warpin|warpout|ripplein|rippleout|noisedissolvein|noisedissolveout|tvin|tvout|pinchin|pinchout [<key> <value> …]]
 # show image <alias> source <url> [<key> <value> …] [with dissolve|fade|movein|moveout|zoomin|zoomout|pushin|pushout|wipein|wipeout|irisin|irisout|splitin|splitout|blurin|blurout|pixelatein|pixelateout|flashin|flashout|glitchin|glitchout|twistin|twistout|warpin|warpout|ripplein|rippleout|noisedissolvein|noisedissolveout|tvin|tvout|pinchin|pinchout [<key> <value> …]]
 \`\`\``,
-                validation: z
-                    .tuple([z.literal("show"), z.literal("image"), idSchema(options.assetAliasIds)])
-                    .rest(z.string()),
+                validation: aliasOrSourceSchema("show", "image", options.assetAliasIds),
             },
         );
 
@@ -1694,9 +1710,7 @@ Shows an image canvas element with an explicit source URL, optional key/value pr
 # show video <alias> [<key> <value> …] [with dissolve|fade|movein|moveout|zoomin|zoomout|pushin|pushout|wipein|wipeout|irisin|irisout|splitin|splitout|blurin|blurout|pixelatein|pixelateout|flashin|flashout|glitchin|glitchout|twistin|twistout|warpin|warpout|ripplein|rippleout|noisedissolvein|noisedissolveout|tvin|tvout|pinchin|pinchout [<key> <value> …]]
 # show video <alias> source <url> [<key> <value> …] [with dissolve|fade|movein|moveout|zoomin|zoomout|pushin|pushout|wipein|wipeout|irisin|irisout|splitin|splitout|blurin|blurout|pixelatein|pixelateout|flashin|flashout|glitchin|glitchout|twistin|twistout|warpin|warpout|ripplein|rippleout|noisedissolvein|noisedissolveout|tvin|tvout|pinchin|pinchout [<key> <value> …]]
 \`\`\``,
-                validation: z
-                    .tuple([z.literal("show"), z.literal("video"), idSchema(options.assetAliasIds)])
-                    .rest(z.string()),
+                validation: aliasOrSourceSchema("show", "video", options.assetAliasIds),
             },
         );
 

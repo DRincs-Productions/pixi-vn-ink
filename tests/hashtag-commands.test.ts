@@ -394,6 +394,39 @@ test("addBaseHashtagCommands restricts 'load assets'/'load bundle' aliases to th
     HashtagCommands.clearMappers();
 });
 
+test("addBaseHashtagCommands accepts any element alias with 'source <url>' when assetAliasIds are provided", () => {
+    HashtagCommands.clearMappers();
+    addBaseHashtagCommands({ assetAliasIds: ["bg01", "music"] });
+    const step = {} as unknown as PixiVNJsonLabelStep;
+    const convert = (line: string) =>
+        HashtagCommands.convertOperation(line.split(" "), step, { silent: true });
+
+    for (const type of ["image", "video"]) {
+        const op = convert(`show ${type} bg source bg01 xAlign 0 with fade`) as {
+            alias: string;
+            url: string;
+        };
+        expect(op).toBeDefined();
+        expect(op.alias).toBe("bg");
+        expect(op.url).toBe("bg01");
+        // No `source`: the alias must still be a known asset.
+        expect(convert(`show ${type} bg xAlign 0`)).toBeUndefined();
+        // `source` after `with` belongs to the transition, not the element.
+        expect(convert(`show ${type} bg xAlign 0 with fade source bg01`)).toBeUndefined();
+    }
+
+    const sound = convert("play sound bgm source music loop true") as {
+        alias: string;
+        url: string;
+    };
+    expect(sound).toBeDefined();
+    expect(sound.alias).toBe("bgm");
+    expect(sound.url).toBe("music");
+    expect(convert("play sound bgm loop true")).toBeUndefined();
+
+    HashtagCommands.clearMappers();
+});
+
 test("addBaseHashtagCommands accepts any alias when bundleIds/assetAliasIds are not provided", () => {
     HashtagCommands.clearMappers();
     addBaseHashtagCommands();

@@ -7,6 +7,12 @@ options, or wire translations (generating the translation files: **pixi-vn-ink-t
 
 ## Installation
 
+In an existing Pixi'VN React template, run `npm create pixi-vn@latest add ink` and then install
+the updated dependencies. This wires Vite and the Ink runtime, preserves TypeScript narration
+and adds an example knot at `ink/ink-example.ink`.
+
+For manual setup:
+
 ```npm
 npm install @drincs/pixi-vn @drincs/pixi-vn-ink
 ```
