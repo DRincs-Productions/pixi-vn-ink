@@ -13,7 +13,7 @@ Docs: [pixi-vn.com/start/translate](https://pixi-vn.com/start/translate).
   source text itself (e.g. `"Hello there!"`), the value is the translated text.
 - At runtime the app passes its translate function to `onInkTranslate` (from `@drincs/pixi-vn-ink`),
   usually an i18next `t` bound to a `narration` namespace — see `setup.md` in **pixi-vn-ink** for the
-  wiring. Templates created with `npm create pixi-vn@latest` already do it.
+  wiring. Official templates already do it.
 - `#` hashtag lines become operations at compile time, so they are never keys; `{variable}` and
   `[key]` placeholders stay inside the key and are filled in at runtime (see
   **pixi-vn-ink-text-replacement** for whether a replacement runs before or after translation).

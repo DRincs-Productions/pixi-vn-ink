@@ -17,20 +17,8 @@ the ink compiler instead.
 
 ## Markdown is the recommended choice
 
-Pixi'VN has no built-in markup renderer for `narration.dialogue` — Markdown is the recommended one, and
-every official template already renders dialogue this way (React template: `react-markdown` with
-`remark-gfm` for GFM tables/strikethrough and `rehype-raw` to also allow raw HTML inside the Markdown
-source):
-
-```tsx
-import Markdown from "react-markdown";
-import rehypeRaw from "rehype-raw";
-import remarkGfm from "remark-gfm";
-
-<Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>
-  {narration.dialogue?.text}
-</Markdown>;
-```
+Official templates render dialogue as Markdown, with raw HTML allowed. Wiring up the renderer is
+covered by the core **pixi-vn-narration** skill.
 
 Default to Markdown's plain inline styles in ink text:
 
@@ -85,8 +73,7 @@ utility classes can style it:
 <span class="inline-block animate-pulse text-violet-400">still</span>.
 ```
 
-**Any element using a `transform`/animation utility must be `inline-block`, not `inline`** — a plain
-`inline` element silently ignores `transform`-based utilities mid-paragraph. Only reach for raw HTML/CSS
+Animated or transformed elements need `inline-block` (see **pixi-vn-narration**). Only reach for raw HTML/CSS
 when actually asked for something Markdown itself can't express (a specific color, an animation, a
 persistent underline) — default to Markdown's own inline syntax otherwise.
 

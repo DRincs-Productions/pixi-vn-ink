@@ -10,13 +10,12 @@ bundled at `reference/writing-with-ink.md` in this skill, annotated inline where
 differently — read this file first, reach for that one only for exhaustive syntax detail or a long
 worked example (Tower of Hanoi, the crime-scene mystery, ...).
 
-## Assume a project created with `npm create pixi-vn@latest`
+## Before wiring anything
 
-Most projects come from the official generator, whose suggested narrative language is
-**Ink + TypeScript**: `vitePluginInk`, `setupInkHmrListener`, the `ink/` folder and the VS Code
-settings are already in place, and the project usually ships its own `AGENTS.md`/README describing
-its folders — **read that first** and don't re-wire what's there. Read **`setup.md`** (in this skill
-folder) only to add ink to an existing project, change the plugin options or wire translations; to
+This skill set covers only what ink adds. Creating a project, adding ink to a template and everything
+else about the engine is in the core `pixi-vn` skill (see "Core Pixi'VN skills" below). Check the
+project's `AGENTS.md` and `vite.config.ts` first: ink may already be wired up. Read **`setup.md`** (in
+this skill folder) only to add ink by hand, change the plugin options or wire translations; to
 generate the translation files, use **pixi-vn-ink-translation**.
 
 This is the index of the `pixi-vn-ink` skill set. It is split into modules the same way
@@ -48,7 +47,7 @@ Find the task below, then load the matching skill before writing ink or hashtag-
 
 ### Core Pixi'VN skills
 
-Ink content calls into the exact same engine APIs as plain TypeScript narration, so for anything outside ink itself (`Game.init`, canvas, sound, storage, saves, history, UI, testing, ...) use the core `@drincs/pixi-vn` skill set — start from its index skill, **pixi-vn**, which maps every task to a skill. Install: `npx skills@latest add DRincs-Productions/pixi-vn@latest --skill '*' -g -y`. For exact signatures and types of the engine API, see the JSDoc reference: [jsdocs.pixi-vn.com/pixi-vn](https://jsdocs.pixi-vn.com/pixi-vn). For this library's own API, see [jsdocs.pixi-vn.com/pixi-vn-ink](https://jsdocs.pixi-vn.com/pixi-vn-ink).
+Ink content calls into the exact same engine APIs as plain TypeScript narration, so for anything outside ink itself (`Game.init`, canvas, sound, storage, saves, history, UI, testing, ...) use the core `@drincs/pixi-vn` skill set — start from its index skill, **pixi-vn**, which maps every task to a skill. Install: `npx skills@latest add DRincs-Productions/pixi-vn@latest --skill '*' -g -y`. For this library's own API, see [jsdocs.pixi-vn.com/pixi-vn-ink](https://jsdocs.pixi-vn.com/pixi-vn-ink).
 
 ## Differences from native ink — read this before writing or porting ink
 
@@ -112,7 +111,9 @@ actually registered — use them instead of reading handler source files or trus
 | `GET /__pixi-vn-ink/text-replaces` | every registered `[key]` text-replace handler, same shape |
 | `GET /__pixi-vn-ink/info` | `{ version, schemaUrl }`: the running `@drincs/pixi-vn-ink` version and the `PixiVNJson` schema URL of the installed `@drincs/pixi-vn-json` |
 | `GET /__pixi-vn-ink/branch-map` | Compiled Ink labels and possible transitions from the files matched by `inkGlob` |
-| `GET /__pixi-vn/labels`, `GET /__pixi-vn/characters` | from the core `vitePluginPixivn` (see the core `pixi-vn` skill): every label id — **ink knots included** — and the registered characters, e.g. to check a divert target or a `[characterId]` |
+
+To check a divert target or a `[characterId]`, use the core endpoints documented in the `pixi-vn` skill
+(`/__pixi-vn/labels` includes ink knots).
 
 ```bash
 curl http://localhost:5173/__pixi-vn-ink/hashtag-commands
@@ -321,10 +322,6 @@ Use `convertJsonToInk` from `@drincs/pixi-vn-ink/converter` to convert PixiVN JS
 ## Related
 
 - Every other `pixi-vn-ink-*` skill in this set (install together — see above).
-- The `@drincs/pixi-vn` Agent Skills (`npx skills add DRincs-Productions/pixi-vn`; index skill
-  **pixi-vn**) — `Game.init`, plain TS narration, canvas, sound, storage, characters, saves, UI. Ink
-  content calls into the exact same APIs those skills document.
-- [jsdocs.pixi-vn.com/pixi-vn](https://jsdocs.pixi-vn.com/pixi-vn) — the engine's JSDoc API reference.
 - [jsdocs.pixi-vn.com/pixi-vn-ink](https://jsdocs.pixi-vn.com/pixi-vn-ink) — this library's JSDoc API reference
   (`importInkText`, `HashtagCommands`, `onInkTranslate`, the Vite plugin, ...).
 - [pixi-vn.com/ink](https://pixi-vn.com/ink) — the rendered version of this integration's docs.

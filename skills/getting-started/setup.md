@@ -1,17 +1,13 @@
 # Pixi'VN + ink: project setup
 
-Part of the `pixi-vn-ink` skill — read `SKILL.md` (the index) first. Projects created with
-`npm create pixi-vn@latest` (the "Ink + TypeScript" narrative option) are already wired up exactly
-as described here; read this file only to add ink to an existing project, change the Vite plugin
-options, or wire translations (generating the translation files: **pixi-vn-ink-translation**).
+Part of the `pixi-vn-ink` skill — read `SKILL.md` (the index) first. Read this file only to add ink by
+hand, change the Vite plugin options, or wire translations (generating the translation files:
+**pixi-vn-ink-translation**). Adding ink to an official template is covered by the core `pixi-vn` skill
+(`setup.md`).
 
 ## Installation
 
-In an existing Pixi'VN React template, run `npm create pixi-vn@latest add ink` and then install
-the updated dependencies. This wires Vite and the Ink runtime, preserves TypeScript narration
-and adds an example knot at `ink/ink-example.ink`.
-
-For manual setup:
+To add ink to a project by hand:
 
 ```npm
 npm install @drincs/pixi-vn @drincs/pixi-vn-ink

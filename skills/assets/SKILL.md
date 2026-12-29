@@ -80,28 +80,11 @@ of inlining a raw URL — it sidesteps the escaping entirely and matches every o
 -> start
 ```
 
-```ts title="src/assets/index.ts"
-import generatedManifestJson from "@/assets/manifest.gen.json";
-import type { AssetsManifest } from "@drincs/pixi-vn";
-
-export const manifest: AssetsManifest = {
-  bundles: [
-    ...generatedManifestJson.bundles,
-    { name: "main_menu", assets: [{ alias: "background_main_menu", src: "..." }] },
-    { name: "start", assets: [{ alias: "bg01-hallway", src: "..." }] },
-    {
-      name: "images",
-      assets: [
-        { alias: "eggHead", src: "..." },
-        { alias: "flowerTop", src: "..." },
-      ],
-    },
-  ],
-};
-```
+The bundles and aliases come from the project's manifest: see the core **pixi-vn-assets** skill to
+define them.
 
 ## Related
 
 - **pixi-vn-ink-canvas** and **pixi-vn-ink-sound** — showing/playing the assets loaded here.
-- [pixi-vn.com/start/assets-management](https://pixi-vn.com/start/assets-management) — initializing the
+- The core **pixi-vn-assets** skill — initializing the
   manifest in JS/TS, bundles vs. individual assets, and the full loading-strategy discussion.

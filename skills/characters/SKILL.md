@@ -29,13 +29,6 @@ known character, the whole line is left as plain narrator text — including the
 character id silently becomes garbled narration instead of an error. Because the split requires the
 literal `": "`, `mc:Hello` (no space) is **not** recognized as dialogue attribution.
 
-```ts title="values/characters.ts"
-import { CharacterBaseModel, RegisteredCharacters } from "@drincs/pixi-vn";
-
-export const mc = new CharacterBaseModel("mc", { name: "Liam" });
-RegisteredCharacters.add(mc);
-```
-
 If characters are registered *after* the ink importing/build step runs (a common ordering issue with
 the Vite plugin, since `vitePluginInk`'s JSON export happens independently of when your `content/`
 files execute), pass their ids explicitly via `vitePluginInk({ characters: [...] })` or
@@ -78,21 +71,9 @@ mc@happy: Hi, I'm Liam. I'm very happy today.
 ```
 
 `<character_id>@<emotion>: <text>` — the whole `mc@happy` token is checked against
-`RegisteredCharacters` exactly like a plain id above; it resolves because Pixi'VN characters can be
-registered under a composite `{ id, emotion }` key (internally addressed the same way, `id@emotion`):
-
-```ts title="values/characters.ts"
-import { CharacterBaseModel, RegisteredCharacters } from "@drincs/pixi-vn";
-
-export const mc = new CharacterBaseModel("mc", { name: "Liam" });
-export const mcHappy = new CharacterBaseModel({ id: "mc", emotion: "happy" }, { name: "Liam happy" });
-
-RegisteredCharacters.add([mc, mcHappy]);
-```
-
-An emotion variant is a full second `CharacterBaseModel` registration — typically with its own `name`
-override (here identical) plus whatever sprite/portrait data your project's rendering layer keys off of
-(see [pixi-vn-ink-canvas](../canvas/SKILL.md) for showing an emotion-specific sprite alongside the line).
+`RegisteredCharacters` exactly like a plain id above, so the variant must be registered with
+`{ id: "mc", emotion: "happy" }` as its id: see "Emotions" in the core **pixi-vn-characters** skill. To
+show an emotion-specific sprite alongside the line, see [pixi-vn-ink-canvas](../canvas/SKILL.md).
 Referencing `mc@sad` without registering that variant behaves like any other unknown id: the line falls
 back to plain narrator text.
 
@@ -140,5 +121,4 @@ why this is registered as a plain `add` handler (it mutates game state directly 
 - **pixi-vn-ink-text-replacement** — the general `[key]` mechanism `[characterId]` is built on.
 - **pixi-vn-ink-hashtag-commands** — how `# rename` (and any other custom command) is registered.
 - **pixi-vn-ink** — knots-as-labels, storage mapping, installation.
-- [pixi-vn.com/start/character](https://pixi-vn.com/start/character) — defining `CharacterBaseModel`s
-  in JS/TS in the first place.
+- The core **pixi-vn-characters** skill — defining and registering characters in JS/TS.
