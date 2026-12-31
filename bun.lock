@@ -9,6 +9,8 @@
       },
       "devDependencies": {
         "@biomejs/biome": "^2.5.14",
+        "@drincs/nqtr": "^1.2.1",
+        "@drincs/pixi-vn": "^1.10.5",
         "ajv": "^8.20.0",
         "inkjs": "2.4.0",
         "jsdom": "^27.4.0",
@@ -93,7 +95,9 @@
 
     "@csstools/css-tokenizer": ["@csstools/css-tokenizer@4.0.3", "", {}, "sha512-gdkFe/Z4KU1q8Y5S3GYScXGcOnO56dgWwIs5+97Ij1VIKISItOIUlCXUq4VLbdnRclF+SSQ49sLsn3KeV111AA=="],
 
-    "@drincs/pixi-vn": ["@drincs/pixi-vn@1.10.4", "", { "dependencies": { "tinyglobby": "^0.2.16" }, "peerDependencies": { "@pixi/devtools": ">=2.0.1", "animejs": ">=5.0.0", "motion": ">=12.38.0", "pixi-filters": ">=6.1.0", "pixi.js": ">=8.17.0", "tone": ">=15.1.0", "vite": ">=5.0.0" }, "optionalPeers": ["motion", "vite"] }, "sha512-EsC5qDeuriH5FwPOrz2huB2iVxXwXBXp+PsfffOr2H/NE6vRAtLY5HYRcuBUnVT9QglnwhKZoUxwMnFmA5lMtA=="],
+    "@drincs/nqtr": ["@drincs/nqtr@1.2.1", "", { "peerDependencies": { "@drincs/pixi-vn": ">=1.10.3", "@drincs/pixi-vn-ink": ">=1.5.0", "vite": ">=5.0.0", "zod": ">=4.4.0" }, "optionalPeers": ["@drincs/pixi-vn-ink", "vite", "zod"] }, "sha512-f8+YMnob+NC0y4efZtcRuR14mFIwHbq613XSTCEGBySwEpEi3nnup0tNa8jwZgN63NKlDYnlDTpRwhvSX6DMqg=="],
+
+    "@drincs/pixi-vn": ["@drincs/pixi-vn@1.10.5", "", { "dependencies": { "tinyglobby": "^0.2.16" }, "peerDependencies": { "@pixi/devtools": ">=2.0.1", "animejs": ">=5.0.0", "motion": ">=12.38.0", "pixi-filters": ">=6.1.0", "pixi.js": ">=8.17.0", "tone": ">=15.1.0", "vite": ">=5.0.0" }, "optionalPeers": ["motion", "vite"] }, "sha512-lHoDycDHhn2QfqNHiHuGYWZMFYZn2ZCL8JUS6Jc7MkhjQx9wdyoEGReS8/hgIN8xOIL2Yttxr3Qaqcb/8r5xgA=="],
 
     "@drincs/pixi-vn-ink": ["@drincs/pixi-vn-ink@root:", {}],
 
@@ -616,6 +620,8 @@
     "data-urls/whatwg-mimetype": ["whatwg-mimetype@5.0.0", "", {}, "sha512-sXcNcHOC51uPGF0P/D4NVtrkjSU2fNsm9iog4ZvZJsL3rjoDAzXZhkm2MWt1y+PUdggKAYVoMAIYcs78wJ51Cw=="],
 
     "markdown-it/entities": ["entities@4.5.0", "", {}, "sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw=="],
+
+    "vite-plugin-test/@drincs/pixi-vn": ["@drincs/pixi-vn@1.10.4", "", { "dependencies": { "tinyglobby": "^0.2.16" }, "peerDependencies": { "@pixi/devtools": ">=2.0.1", "animejs": ">=5.0.0", "motion": ">=12.38.0", "pixi-filters": ">=6.1.0", "pixi.js": ">=8.17.0", "tone": ">=15.1.0", "vite": ">=5.0.0" }, "optionalPeers": ["motion", "vite"] }, "sha512-EsC5qDeuriH5FwPOrz2huB2iVxXwXBXp+PsfffOr2H/NE6vRAtLY5HYRcuBUnVT9QglnwhKZoUxwMnFmA5lMtA=="],
 
     "vite-plugin-test/typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
 

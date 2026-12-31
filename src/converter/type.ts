@@ -1,3 +1,4 @@
+import type { InkCompiler } from "@/parser";
 import type { CompileSharedType } from "@/parser/types";
 
 /** A character id, or any object carrying one (e.g. a `CharacterInterface` / `RegisteredCharacters.values()`). */
@@ -9,4 +10,9 @@ export type LoaderSharedType = Pick<CompileSharedType, "enums" | "functions"> & 
      * `RegisteredCharacters` registry. Pass when converting before characters are registered.
      */
     characters?: readonly CharacterIdSource[];
+    /**
+     * Compiler used instead of `InkCompiler.compile`, e.g. one that caches its results.
+     * @internal
+     */
+    compile?: typeof InkCompiler.compile;
 };

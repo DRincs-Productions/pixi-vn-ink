@@ -38,6 +38,10 @@ function makeResolvedConfig(
     return { root, publicDir, plugins, logger } as unknown as ResolvedConfig;
 }
 
+function runBuildStart(plugin: ReturnType<typeof vitePluginInk>): Promise<void> {
+    return (plugin.buildStart as unknown as { handler: () => Promise<void> }).handler();
+}
+
 async function readJsonFile(filePath: string) {
     return JSON.parse(await fs.readFile(filePath, "utf-8"));
 }
@@ -90,7 +94,7 @@ describe("vitePluginInk", () => {
 
         await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
 
         const firstJsonPath = path.join(root, "public", "ink-json", "start.json");
         const secondJsonPath = path.join(root, "public", "ink-json", "chapter-1", "second.json");
@@ -133,7 +137,7 @@ describe("vitePluginInk", () => {
         const logger = makeLogger();
         await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public"), logger));
 
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
 
         expect(logger.warn).toHaveBeenCalledWith(
             expect.stringContaining('Unknown hashtag command "# navigat /game/navigation"'),
@@ -182,7 +186,7 @@ describe("vitePluginInk", () => {
         await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public"), logger));
 
         try {
-            await plugin.buildStart?.call(undefined);
+            await runBuildStart(plugin);
 
             expect(logger.warn).toHaveBeenCalledWith(
                 expect.stringContaining(
@@ -212,7 +216,7 @@ describe("vitePluginInk", () => {
 
         await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
 
         const jsonPath = path.join(root, "public", "ink-json", "broken.json");
         const manifestPath = path.join(root, "public", "ink-json", "manifest.json");
@@ -220,7 +224,7 @@ describe("vitePluginInk", () => {
         await expect(fs.access(jsonPath)).resolves.toBeUndefined();
 
         await fs.writeFile(inkFile, "=== start ===\n{ not valid ink\n", "utf-8");
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
 
         await expect(fs.access(jsonPath)).rejects.toBeDefined();
         await expect(readJsonFile(manifestPath)).resolves.toEqual([]);
@@ -250,7 +254,7 @@ describe("vitePluginInk", () => {
 
         await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
 
         const firstJsonPath = path.join(root, "generated", "ink-json", "start.json");
         const secondJsonPath = path.join(root, "generated", "ink-json", "chapter-1", "second.json");
@@ -284,7 +288,7 @@ describe("vitePluginInk", () => {
 
         await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
 
         const jsonPath = path.join(root, "generated", "ink-json", "start.json");
         const defaultManifestPath = path.join(root, "generated", "ink-json", "manifest.json");
@@ -316,7 +320,7 @@ describe("vitePluginInk", () => {
 
         await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
 
         const jsonPath = path.join(
             root,
@@ -359,7 +363,7 @@ describe("vitePluginInk", () => {
 
         await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
 
         await expect(
             fs.access(path.join(root, "generated", "ink", "from-ink.json")),
@@ -398,7 +402,7 @@ describe("vitePluginInk", () => {
 
         await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
         const loaded = await plugin.load?.("\0virtual:pixi-vn-ink");
 
         const expectedJson = convertInkToJson(inkSource);
@@ -440,7 +444,7 @@ describe("vitePluginInk", () => {
             ]),
         );
 
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
         const loaded = await plugin.load?.("\0virtual:pixi-vn-ink");
 
         expect(loaded).toContain('"character":"bob"');
@@ -470,7 +474,7 @@ describe("vitePluginInk", () => {
         // No vite-plugin-pixi-vn present: the explicit option is the only character source.
         await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public")));
 
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
         const loaded = await plugin.load?.("\0virtual:pixi-vn-ink");
 
         expect(loaded).toContain('"character":"bob"');
@@ -516,7 +520,7 @@ describe("vitePluginInk", () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await (plugin.configResolved as any)?.(makeResolvedConfig(root, path.join(root, "public"), logger as any));
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (plugin.buildStart as any)?.call(undefined);
+        await runBuildStart(plugin);
 
         const hotUpdateHook = plugin.hotUpdate as { handler: Function };
         const result = await hotUpdateHook.handler({
@@ -560,7 +564,7 @@ describe("vitePluginInk", () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await (plugin.configResolved as any)?.(makeResolvedConfig(root, path.join(root, "public"), logger as any));
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (plugin.buildStart as any)?.call(undefined);
+        await runBuildStart(plugin);
 
         const jsonFile = path.join(root, "public", "ink-json", "start.json");
         const hotUpdateHook = plugin.hotUpdate as { handler: Function };
@@ -611,10 +615,10 @@ describe("vitePluginInk", () => {
             ]),
         );
 
-        await plugin.buildStart?.call(undefined);
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
+        await runBuildStart(plugin);
         await fs.writeFile(path.join(root, "ink", "start.ink"), updatedInkSource, "utf-8");
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
 
         expect(setExternalLabels).toHaveBeenCalledTimes(2);
         expect(setExternalLabels).toHaveBeenNthCalledWith(1, "ink", ["start"]);
@@ -668,7 +672,7 @@ describe("vitePluginInk", () => {
             ]),
         );
 
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
 
         expect(setExternalLabels).toHaveBeenCalledTimes(1);
         expect(setExternalLabels).toHaveBeenCalledWith("ink", [
@@ -720,7 +724,7 @@ describe("vitePluginInk", () => {
         expect(setExternalLabels).toHaveBeenCalledWith("ink", ["start"]);
         await expect(fs.access(jsonPath)).rejects.toThrow();
 
-        const buildStartPromise = plugin.buildStart?.call(undefined);
+        const buildStartPromise = runBuildStart(plugin);
         resolveContentLoaded();
         await buildStartPromise;
 
@@ -758,7 +762,7 @@ describe("vitePluginInk", () => {
         );
 
         const jsonPath = path.join(root, "public", "ink-json", "start.json");
-        const buildStartPromise = plugin.buildStart?.call(undefined);
+        const buildStartPromise = runBuildStart(plugin);
 
         // Give buildStart a chance to run past any already-resolved awaits; it must still be
         // blocked on vite-plugin-nqtr's contentLoaded, so no JSON should exist yet.
@@ -796,7 +800,7 @@ describe("vitePluginInk", () => {
             ]),
         );
 
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
 
         expect(clearExternalLabels).toHaveBeenCalledTimes(1);
         expect(clearExternalLabels).toHaveBeenCalledWith("ink");
@@ -1191,7 +1195,7 @@ Inside the tunnel.
         const logger = makeLogger();
         await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public"), logger));
 
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
 
         const warnedMessage = logger.warn.mock.calls
             .map(([message]) => String(message))
@@ -1267,7 +1271,7 @@ Inside the tunnel.
         const logger = makeLogger();
         await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public"), logger));
 
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
 
         const schemaWarnings = logger.warn.mock.calls
             .map(([message]) => String(message))
@@ -1306,7 +1310,7 @@ Inside the tunnel.
         const logger = makeLogger();
         await plugin.configResolved?.(makeResolvedConfig(root, path.join(root, "public"), logger));
 
-        await plugin.buildStart?.call(undefined);
+        await runBuildStart(plugin);
 
         const warnings = logger.warn.mock.calls.map(([message]) => String(message));
         expect(

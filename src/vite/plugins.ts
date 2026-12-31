@@ -22,6 +22,7 @@ import type { Plugin, ResolvedConfig, ViteDevServer } from "vite";
 import { toJSONSchema, type ZodType } from "zod";
 import { version as PIXI_VN_INK_VERSION } from "../../package.json";
 import { createInkBranchMap } from "./branch-map";
+import { createInkCompileCache } from "./compile-cache";
 import type { InkHashtagCommandInfo, InkLibraryInfo, InkTextReplaceInfo } from "./info-types";
 
 const PLUGIN_PREFIX = pc.cyan("(pixi-vn-ink)");
@@ -266,21 +267,52 @@ function logUnknownDivertTargets(
  */
 type SchemaValidatorCache = Map<string, Promise<ValidateFunction | undefined>>;
 
+/**
+ * Reads the JSON Schema at `schemaUrl`, from `cacheDirectory` when it was already downloaded. The
+ * URL embeds the version, so a stored schema never gets stale: a new version has another file.
+ */
+async function loadSchema(schemaUrl: string, cacheDirectory: string | undefined): Promise<object> {
+    const cacheFile =
+        cacheDirectory &&
+        path.join(cacheDirectory, `${schemaUrl.replace(/[^a-z0-9.-]+/gi, "_")}.json`);
+    if (cacheFile) {
+        try {
+            const cached: unknown = JSON.parse(await fs.readFile(cacheFile, "utf-8"));
+            if (cached && typeof cached === "object") return cached;
+        } catch {
+            // Not cached yet, or unreadable: download it.
+        }
+    }
+    const response = await fetch(schemaUrl);
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status} ${response.statusText}`);
+    }
+    const schema = (await response.json()) as object;
+    if (cacheFile) {
+        try {
+            await fs.mkdir(path.dirname(cacheFile), { recursive: true });
+            // Renamed into place, so another process never reads a half-written file.
+            const temporaryFile = `${cacheFile}.${process.pid}.tmp`;
+            await fs.writeFile(temporaryFile, JSON.stringify(schema), "utf-8");
+            await fs.rename(temporaryFile, cacheFile);
+        } catch {
+            // The cache is optional: a read-only directory must not break the validation.
+        }
+    }
+    return schema;
+}
+
 async function getCachedSchemaValidator(
     schemaUrl: string,
     cache: SchemaValidatorCache,
+    cacheDirectory: string | undefined,
     logWarning: (message: string) => void,
 ): Promise<ValidateFunction | undefined> {
     let cached = cache.get(schemaUrl);
     if (!cached) {
         cached = (async () => {
             try {
-                const response = await fetch(schemaUrl);
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status} ${response.statusText}`);
-                }
-                const schema = await response.json();
-                return InkCompiler.getSchemaValidator(schema);
+                return InkCompiler.getSchemaValidator(await loadSchema(schemaUrl, cacheDirectory));
             } catch (error) {
                 logWarning(
                     `Could not load/compile JSON schema from "${schemaUrl}" (${
@@ -330,12 +362,13 @@ async function validatePixiVNJsonAgainstSchema(
     data: PixiVNJson,
     fileLabel: string,
     cache: SchemaValidatorCache,
+    cacheDirectory: string | undefined,
     logWarning: (message: string) => void,
 ): Promise<void> {
     const schemaUrl = data.$schema;
     if (!schemaUrl) return;
 
-    const validate = await getCachedSchemaValidator(schemaUrl, cache, logWarning);
+    const validate = await getCachedSchemaValidator(schemaUrl, cache, cacheDirectory, logWarning);
     if (!validate) return;
 
     const issues = InkCompiler.validateAgainstJsonSchema(data, validate);
@@ -533,6 +566,46 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
     let devServer: ViteDevServer | undefined;
     let debounceTimer: ReturnType<typeof setTimeout> | undefined;
     const schemaValidatorCache: SchemaValidatorCache = new Map();
+    const compileCache = createInkCompileCache();
+    /** The export started by `configureServer`, which `buildStart` waits for instead of repeating. */
+    let initialDevExport: Promise<void> | undefined;
+    /** Content of the generated files, used to tell our own writes from external edits. */
+    const generatedFiles = new Map<string, string>();
+
+    /** Writes a generated file only when its content changes, so file watchers stay quiet. */
+    const writeGeneratedFile = async (file: string, content: string): Promise<void> => {
+        generatedFiles.set(path.resolve(file), content);
+        const current = await fs.readFile(file, "utf-8").catch(() => undefined);
+        if (current === content) return;
+        await fs.mkdir(path.dirname(file), { recursive: true });
+        await fs.writeFile(file, content, "utf-8");
+    };
+
+    const removeGeneratedFile = async (file: string): Promise<void> => {
+        generatedFiles.delete(path.resolve(file));
+        await fs.rm(file, { force: true });
+    };
+
+    /** Whether a change of a managed JSON file was made by this plugin. */
+    const isOwnChange = async (
+        type: "create" | "update" | "delete",
+        file: string,
+        read: () => string | Promise<string>,
+    ): Promise<boolean> => {
+        const expected = generatedFiles.get(path.resolve(file));
+        if (type === "delete") return expected === undefined;
+        return expected !== undefined && (await read()) === expected;
+    };
+
+    const convertInkFile = (
+        file: string,
+        source: string,
+        knownCharacters: readonly (string | { id: string })[] = [],
+    ) =>
+        convertInkToJson(source, {
+            characters: knownCharacters,
+            compile: (text, shared) => compileCache.compile(file, text, shared),
+        });
 
     type SsrHandlerInfo = {
         name: string;
@@ -688,7 +761,7 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
         for (const matchedFile of matchedFiles) {
             try {
                 const source = await fs.readFile(matchedFile, "utf-8");
-                const converted = convertInkToJson(source, { characters: characters ?? [] });
+                const converted = convertInkFile(matchedFile, source, characters);
                 if (converted) allLabelIds.push(...Object.keys(converted.labels ?? {}));
             } catch {
                 // Ignore parse errors here; the full export pass (after `contentLoaded`) already
@@ -698,7 +771,7 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
         return Array.from(new Set(allLabelIds)).sort((left, right) => left.localeCompare(right));
     };
 
-    const exportInkJsonFiles = async () => {
+    const runInkJsonExport = async (): Promise<void> => {
         if (!resolvedConfig || !inkGlob) {
             virtualInkJsonData = undefined;
             externalInkLabelIdsStore = [];
@@ -751,7 +824,7 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
             sourceByFile.set(matchedFile, source);
             let converted: ReturnType<typeof convertInkToJson>;
             try {
-                converted = convertInkToJson(source, { characters: knownCharacters });
+                converted = convertInkFile(matchedFile, source, knownCharacters);
             } catch (error) {
                 const normalizedError = error instanceof Error ? error : new Error(String(error));
                 resolvedConfig.logger.error(
@@ -776,13 +849,12 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
             generatedJsonFiles.add(path.resolve(outputFile));
 
             if (!converted) {
-                await fs.rm(outputFile, { force: true });
+                await removeGeneratedFile(outputFile);
                 continue;
             }
 
             localJsonData.push(converted);
-            await fs.mkdir(path.dirname(outputFile), { recursive: true });
-            await fs.writeFile(outputFile, `${JSON.stringify(converted, null, 2)}\n`, "utf-8");
+            await writeGeneratedFile(outputFile, `${JSON.stringify(converted, null, 2)}\n`);
 
             manifestUrls.push(
                 getManifestEntry(outputFile, resolvedConfig.root, resolvedConfig.publicDir),
@@ -792,6 +864,7 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
                 converted,
                 matchedFile,
                 schemaValidatorCache,
+                resolvedConfig.cacheDir && path.join(resolvedConfig.cacheDir, "pixi-vn-ink"),
                 (message) =>
                     resolvedConfig!.logger.warn(`${PLUGIN_PREFIX} ${message}`, {
                         timestamp: true,
@@ -816,7 +889,7 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
                 path.resolve(existingJsonFile) !== path.resolve(manifestFile) &&
                 !generatedJsonFiles.has(path.resolve(existingJsonFile))
             ) {
-                await fs.rm(existingJsonFile, { force: true });
+                await removeGeneratedFile(existingJsonFile);
             }
         }
 
@@ -865,8 +938,15 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
             `${PLUGIN_PREFIX} ${pc.dim(`${matchedFiles.length} file(s) exported: ${totalLabels} label(s), ${hashtagCommandsStore.length} hashtag-command(s), ${textReplacesStore.length} text-replace(s)`)}`,
             { timestamp: true },
         );
-        await fs.mkdir(path.dirname(manifestFile), { recursive: true });
-        await fs.writeFile(manifestFile, `${JSON.stringify(manifestUrls, null, 2)}\n`, "utf-8");
+        await writeGeneratedFile(manifestFile, `${JSON.stringify(manifestUrls, null, 2)}\n`);
+    };
+
+    let lastExport: Promise<void> = Promise.resolve();
+    /** Exports one at a time, so an older export never overwrites the files of a newer one. */
+    const exportInkJsonFiles = (): Promise<void> => {
+        const current = lastExport.then(runInkJsonExport);
+        lastExport = current.catch(() => {});
+        return current;
     };
 
     return {
@@ -918,13 +998,20 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
             await syncExternalLabelsToPixivn(getPixivnPlugin(config.plugins));
         },
 
-        async buildStart() {
-            const pixivnPlugin = getPixivnPlugin(resolvedConfig?.plugins);
+        buildStart: {
+            // Vite 8 can run these hooks one after the other. Run last, or waiting below for a
+            // plugin listed after this one (e.g. NQTR) would block `vite build` forever.
+            order: "post",
+            async handler() {
+                // In dev, `configureServer` has already started the same export.
+                if (initialDevExport) return initialDevExport;
+                const pixivnPlugin = getPixivnPlugin(resolvedConfig?.plugins);
 
-            await Promise.all(getContentLoadedPromises(resolvedConfig?.plugins));
-            await syncStores();
-            await exportInkJsonFiles();
-            await syncExternalLabelsToPixivn(pixivnPlugin);
+                await Promise.all(getContentLoadedPromises(resolvedConfig?.plugins));
+                await syncStores();
+                await exportInkJsonFiles();
+                await syncExternalLabelsToPixivn(pixivnPlugin);
+            },
         },
 
         configureServer: {
@@ -956,7 +1043,11 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
                                         path.resolve(root, file),
                                         "utf-8",
                                     );
-                                    const story = convertInkToJson(source, { characters });
+                                    const story = convertInkFile(
+                                        path.resolve(root, file),
+                                        source,
+                                        characters,
+                                    );
                                     if (story) {
                                         stories.push({ file: relativeFile, story });
                                         continue;
@@ -1054,7 +1145,7 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
 
                 const pixivnPlugin = getPixivnPlugin(server.config.plugins);
 
-                void Promise.all(getContentLoadedPromises(server.config.plugins))
+                initialDevExport = Promise.all(getContentLoadedPromises(server.config.plugins))
                     .then(async () => {
                         await syncStores();
                         await exportInkJsonFiles();
@@ -1121,10 +1212,17 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
             // reload it would otherwise add when a new .ink file is created.
             order: "post",
             async handler({ type, file, server, read }) {
-                if (file.endsWith(".ink")) {
+                const isInkFile = file.endsWith(".ink");
+                const isManagedJson = file.endsWith(".json") && isManagedInkJsonFile(file);
+                // Vite calls this hook once per environment (client, ssr, ...) for the same change.
+                if (this?.environment && this.environment.name !== "client") {
+                    return isInkFile || isManagedJson ? [] : undefined;
+                }
+
+                if (isInkFile) {
                     if (type !== "delete") {
                         const source = await read();
-                        const { issues } = InkCompiler.compile(source);
+                        const { issues } = compileCache.compile(file, source);
 
                         let error: undefined | string;
 
@@ -1200,6 +1298,7 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
                             });
                         }
                     } else {
+                        compileCache.delete(file);
                         await exportInkJsonFiles();
                         await syncExternalLabelsToPixivn(getPixivnPlugin(server.config.plugins));
                         server.ws.send({
@@ -1216,7 +1315,9 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
                     return [];
                 }
 
-                if (file.endsWith(".json") && isManagedInkJsonFile(file)) {
+                if (isManagedJson) {
+                    // Whoever triggered our own export already notifies the browser, once.
+                    if (await isOwnChange(type, file, read)) return [];
                     await syncExternalLabelsToPixivn(getPixivnPlugin(server.config.plugins));
                     server.ws.send({
                         type: "custom",
@@ -1235,7 +1336,7 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
 
             const source = await fs.readFile(id, "utf-8");
 
-            const { issues } = InkCompiler.compile(source);
+            const { issues } = compileCache.compile(id, source);
 
             // Se ci sono warning, li logghiamo ma NON blocchiamo la build
             issues.forEach(({ line, message, type }) => {
