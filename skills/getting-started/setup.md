@@ -45,7 +45,8 @@ This is the exact configuration the official `pixi-vn-react-template` ships. Wha
   `[path]`, `[dir]`). **This is the actual game optimization**: ink source is parsed once, at build/dev
   time, into `PixiVNJson`; the shipped game loads pre-compiled JSON instead of running the ink compiler
   in the player's browser on every load. It also makes the virtual module additionally export
-  `inkJsons` (the compiled `PixiVNJson[]`, used below).
+  `inkJsons` (the compiled `PixiVNJson[]`, used below). A build only contains the export the app imports:
+  with `inkJsons` alone, the raw `.ink` text is left out.
 - **`inkJsonManifestPath`** — where the generated `manifest.json` (listing every exported JSON file's
   URL, for bulk loading) is written; defaults to `manifest.json` inside the output directory if
   omitted.

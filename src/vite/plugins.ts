@@ -1202,7 +1202,8 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
                     `export const inkJsons = ${JSON.stringify(
                         hasInkJsonManifestMode ? (virtualInkJsonData ?? []) : undefined,
                     )};`,
-                    "export default Object.values(modules);",
+                    // Pure, so a build that only imports `inkJsons` drops the raw text of every file.
+                    "export default /* @__PURE__ */ Object.values(modules);",
                 ].join("\n");
             }
         },
@@ -1371,6 +1372,7 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
             return {
                 code: `export default ${JSON.stringify(source)};`,
                 map: null,
+                moduleSideEffects: false,
             };
         },
     };

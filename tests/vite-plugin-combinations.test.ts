@@ -296,6 +296,44 @@ describe("dev server", () => {
 });
 
 describe("vite build", () => {
+    const bundle = async () => {
+        await build(config([createPlugins.ink()]));
+        const files = await fs.readdir(path.join(root, "dist/assets"));
+        const code = await Promise.all(
+            files.filter((file) => file.endsWith(".js")).map((file) => read(`dist/assets/${file}`)),
+        );
+        return code.join("\n");
+    };
+    /** Only the raw source has the knot header: the JSON has label ids and dialogue. */
+    const RAW = "=== knot_3 ===";
+
+    it.each([
+        ["only the JSON", "{ inkJsons }", "inkJsons", false, true],
+        ["only the raw text", "texts", "texts", true, false],
+        ["both", "texts, { inkJsons }", "texts, inkJsons", true, true],
+    ])(
+        "bundles what the app imports: %s",
+        async (_name, names, used, hasRaw, hasJson) => {
+            await fs.writeFile(
+                path.join(root, "src/main.ts"),
+                `import ${names} from "virtual:pixi-vn-ink";\nconsole.log(${used});\n`,
+            );
+            const code = await bundle();
+            expect(code.includes(RAW)).toBe(hasRaw);
+            expect(/["`]?labels["`]?:/.test(code)).toBe(hasJson);
+        },
+        40_000,
+    );
+
+    it("still reports the errors of an ink file when only the JSON is imported", async () => {
+        await fs.writeFile(
+            path.join(root, "src/main.ts"),
+            `import { inkJsons } from "virtual:pixi-vn-ink";\nconsole.log(inkJsons);\n`,
+        );
+        await fs.writeFile(path.join(root, "ink/file_0.ink"), "=== knot_0 ===\nHi {broken\n-> DONE\n");
+        await expect(bundle()).rejects.toThrow(/file_0\.ink/);
+    }, 40_000);
+
     it.each(COMBINATIONS.map((names) => [title(names), names] as const))(
         "generates every file: %s",
         async (_title, names) => {
