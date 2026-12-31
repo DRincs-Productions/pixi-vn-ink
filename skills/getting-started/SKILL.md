@@ -93,6 +93,8 @@ On every `.ink` save, and on `vite build`, `vitePluginInk` logs, prefixed `(pixi
 - **JSON schema mismatches** — an exported file that doesn't validate against the `PixiVNJson` schema
   (most often a custom hashtag command returning a malformed operation), with the ink source line
   attached.
+  The schema is downloaded once per version and kept in Vite's cache directory
+  (`node_modules/.vite/pixi-vn-ink`); delete that folder to download it again.
 - A summary line per export: `N file(s) exported: M label(s), K hashtag-command(s), J text-replace(s)`.
 
 These warnings are printed, not served by an endpoint: read the output of the running `npm run dev`

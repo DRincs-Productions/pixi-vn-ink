@@ -118,6 +118,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.14",
+    "@drincs/nqtr": "^1.2.1",
+    "@drincs/pixi-vn": "^1.10.5",
     "ajv": "^8.20.0",
     "inkjs": "2.4.0",
     "jsdom": "^27.4.0",

@@ -51,7 +51,7 @@ export function convertInkToJson(
         enums: options.enums || {},
         textSource: text,
     };
-    const { json, issues } = InkCompiler.compile(text, shared);
+    const { json, issues } = (options.compile ?? InkCompiler.compile)(text, shared);
     issues.forEach(({ message, type }) => {
         if (type === ErrorType.Error) {
             logger.error(`Ink compilation error: ${message}`);
@@ -67,7 +67,12 @@ export function convertInkToJson(
     }
     let obj: InkStoryType;
     try {
-        obj = JSON5.parse(json);
+        // The compiler writes standard JSON, and JSON5.parse is far slower: keep it as a fallback.
+        try {
+            obj = JSON.parse(json);
+        } catch (_e) {
+            obj = JSON5.parse(json);
+        }
     } catch (_e) {
         logger.error("Error parsing ink file");
         return;
