@@ -12,7 +12,7 @@ function virtualPixiVnInkPlugin(): Plugin {
         },
         load(source) {
             if (source === resolvedId) {
-                return "export const inkJsons = undefined; export default [];";
+                return "export const inkJsons = undefined; export const loadInkJsons = async () => undefined; export default [];";
             }
         },
     };

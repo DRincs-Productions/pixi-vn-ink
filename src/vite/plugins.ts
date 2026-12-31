@@ -29,6 +29,11 @@ const PLUGIN_PREFIX = pc.cyan("(pixi-vn-ink)");
 
 const VIRTUAL_MODULE_ID = "virtual:pixi-vn-ink";
 const RESOLVED_VIRTUAL_MODULE_ID = `\0${VIRTUAL_MODULE_ID}`;
+/** Modules with the compiled stories, loaded on demand: `virtual:pixi-vn-ink/stories-0`, ... */
+const STORIES_MODULE_PREFIX = `${VIRTUAL_MODULE_ID}/stories-`;
+const RESOLVED_STORIES_MODULE_PREFIX = `\0${STORIES_MODULE_PREFIX}`;
+/** Well below the 2 MiB a PWA caches by default, without one request for each `.ink` file. */
+const STORIES_CHUNK_SIZE = 500_000;
 const JSON_MANIFEST_FILE_NAME = "manifest.json";
 const INK_EXPORT_PLACEHOLDER_PATTERN = /\[(name|ext|extname|file|path|dir)\]/g;
 const INK_EXTERNAL_LABELS_PROVIDER_ID = "ink";
@@ -61,6 +66,22 @@ function serializeValidation(validation: RegExp | ZodType | string): InkValidati
     } catch {
         return { type: "literal", value: "" };
     }
+}
+
+/** Groups the stories, in order, into serialized JSON arrays of about {@link STORIES_CHUNK_SIZE}. */
+function groupStories(stories: readonly PixiVNJson[]): string[] {
+    const groups: string[][] = [];
+    let size = 0;
+    for (const story of stories) {
+        const json = JSON.stringify(story);
+        if (groups.length === 0 || size + json.length > STORIES_CHUNK_SIZE) {
+            groups.push([]);
+            size = 0;
+        }
+        groups[groups.length - 1].push(json);
+        size += json.length;
+    }
+    return groups.map((group) => `[${group.join(",")}]`);
 }
 
 function normalizeSlashes(value: string): string {
@@ -711,8 +732,6 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
             void exportInkJsonFiles()
                 .then(async () => {
                     await syncExternalLabelsToPixivn(getPixivnPlugin(devServer?.config.plugins));
-                    const mod = devServer?.moduleGraph.getModuleById(RESOLVED_VIRTUAL_MODULE_ID);
-                    if (mod) devServer?.moduleGraph.invalidateModule(mod);
                     devServer?.ws.send({
                         type: "custom",
                         event: "ink-updated",
@@ -941,10 +960,21 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
         await writeGeneratedFile(manifestFile, `${JSON.stringify(manifestUrls, null, 2)}\n`);
     };
 
+    /** Makes the next page load read the stories of the last export. */
+    const invalidateVirtualModules = () => {
+        for (const environment of Object.values(devServer?.environments ?? {})) {
+            for (const [id, module] of environment.moduleGraph.idToModuleMap) {
+                if (id.startsWith(RESOLVED_VIRTUAL_MODULE_ID)) {
+                    environment.moduleGraph.invalidateModule(module);
+                }
+            }
+        }
+    };
+
     let lastExport: Promise<void> = Promise.resolve();
     /** Exports one at a time, so an older export never overwrites the files of a newer one. */
     const exportInkJsonFiles = (): Promise<void> => {
-        const current = lastExport.then(runInkJsonExport);
+        const current = lastExport.then(runInkJsonExport).finally(invalidateVirtualModules);
         lastExport = current.catch(() => {});
         return current;
     };
@@ -1189,19 +1219,39 @@ export function vitePluginInk(options?: VitePluginInkOptions): Plugin {
             if (id === VIRTUAL_MODULE_ID) {
                 return RESOLVED_VIRTUAL_MODULE_ID;
             }
+            if (id.startsWith(STORIES_MODULE_PREFIX)) {
+                return `\0${id}`;
+            }
         },
 
         load(id) {
+            if (id.startsWith(RESOLVED_STORIES_MODULE_PREFIX)) {
+                const index = Number(id.slice(RESOLVED_STORIES_MODULE_PREFIX.length));
+                const group = groupStories(virtualInkJsonData ?? [])[index] ?? "[]";
+                // Browsers read a large JSON string faster than the same data as JavaScript.
+                return `export default JSON.parse(${JSON.stringify(group)});`;
+            }
             if (id === RESOLVED_VIRTUAL_MODULE_ID) {
                 if (!inkGlob) {
-                    return ["export const inkJsons = undefined;", "export default [];"].join("\n");
+                    return [
+                        "export const inkJsons = undefined;",
+                        "export const loadInkJsons = async () => undefined;",
+                        "export default [];",
+                    ].join("\n");
                 }
                 const rootRelativeInkGlob = getRootRelativeInkGlob(inkGlob);
+                const imports = groupStories(virtualInkJsonData ?? []).map(
+                    (_group, index) =>
+                        `import(${JSON.stringify(`${STORIES_MODULE_PREFIX}${index}`)})`,
+                );
                 return [
                     `const modules = import.meta.glob(${JSON.stringify(`/${rootRelativeInkGlob}`)}, { eager: true, import: 'default' });`,
                     `export const inkJsons = ${JSON.stringify(
                         hasInkJsonManifestMode ? (virtualInkJsonData ?? []) : undefined,
                     )};`,
+                    hasInkJsonManifestMode
+                        ? `export const loadInkJsons = async () => (await Promise.all([${imports.join(", ")}])).flatMap((module) => module.default);`
+                        : "export const loadInkJsons = async () => undefined;",
                     // Pure, so a build that only imports `inkJsons` drops the raw text of every file.
                     "export default /* @__PURE__ */ Object.values(modules);",
                 ].join("\n");

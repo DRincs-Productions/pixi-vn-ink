@@ -5,6 +5,7 @@ import { vitePluginPixivn } from "@drincs/pixi-vn/vite";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { build, createServer, type Plugin, type ViteDevServer } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -248,6 +249,25 @@ describe("dev server", () => {
         expect(inkUpdates()).toHaveLength(1);
     }, 40_000);
 
+    it("serves the new story when the page is loaded again after an edit", async () => {
+        const { server, inkUpdates } = await startServer(["ink"]);
+        const load = async () => {
+            const loader = await server.transformRequest("virtual:pixi-vn-ink");
+            const story = await server.transformRequest("virtual:pixi-vn-ink/stories-0");
+            return { loader: loader?.code ?? "", story: story?.code ?? "" };
+        };
+        const first = await load();
+        expect(first.loader).toContain("stories-0");
+        expect(first.story).toContain("knot_0");
+        await sleep(400);
+
+        await fs.writeFile(path.join(root, "ink/file_0.ink"), inkSource(0, "Edited"));
+        await settle(() => inkUpdates().length > 0);
+        const second = await load();
+        expect(second.story).toContain("Edited");
+        expect(second.loader).toContain("Edited"); // `inkJsons`
+    }, 40_000);
+
     it("restores a generated JSON changed by hand at the next save, and reports the change", async () => {
         const { inkUpdates } = await startServer(["ink"]);
         await sleep(400);
@@ -324,6 +344,63 @@ describe("vite build", () => {
         },
         40_000,
     );
+
+    describe("loadInkJsons", () => {
+        type Story = { labels: Record<string, unknown> };
+        /** Builds the app, runs it, and returns the stories it loads. */
+        async function buildAndLoad(base = "/") {
+            await fs.writeFile(
+                path.join(root, "src/main.ts"),
+                `import { loadInkJsons } from "virtual:pixi-vn-ink";\nglobalThis.__stories = loadInkJsons();\n`,
+            );
+            await fs.writeFile(path.join(root, "package.json"), '{ "type": "module" }');
+            // The polyfill needs a browser, and this runs in Node.
+            const options = { modulePreload: { polyfill: false } };
+            await build({ ...config([createPlugins.ink()]), base, build: options });
+            const files = (await fs.readdir(path.join(root, "dist/assets"))).filter((file) =>
+                file.endsWith(".js"),
+            );
+            const entry = (await read("dist/index.html")).match(/assets\/([^"]+\.js)/)?.[1] ?? "";
+            await import(/* @vite-ignore */ pathToFileURL(path.join(root, "dist/assets", entry)).href);
+            const stories = await (globalThis as unknown as { __stories: Promise<Story[]> }).__stories;
+            const size = async (file: string) =>
+                (await fs.stat(path.join(root, "dist/assets", file))).size;
+            return { stories, entry, chunks: files.filter((file) => file !== entry), size };
+        }
+        const labels = (stories: Story[]) => stories.flatMap((story) => Object.keys(story.labels));
+
+        it.each(["/", "./", "/my-game/"])("keeps the story out of the main file, base %s", async (base) => {
+            const { stories, entry, chunks } = await buildAndLoad(base);
+            expect(stories).toHaveLength(INK_FILES);
+            expect(labels(stories)).toEqual(expect.arrayContaining(["knot_0", "knot_5"]));
+            const main = await read(`dist/assets/${entry}`);
+            expect(main).not.toContain("knot_0");
+            // A file name with a hash, relative to the main file: no address of the site in it.
+            expect(chunks).toHaveLength(1);
+            expect(main).toMatch(/import\(["`']\.\/stories-0-[\w-]+\.js["`']\)/);
+        }, 40_000);
+
+        it("splits a large story in several files and keeps the order", async () => {
+            const long = "word ".repeat(40_000);
+            for (let i = 0; i < INK_FILES; i++) {
+                await fs.writeFile(path.join(root, `ink/file_${i}.ink`), inkSource(i, long));
+            }
+            const { stories, entry, chunks, size } = await buildAndLoad();
+            expect(chunks).toHaveLength(3);
+            for (const chunk of chunks) expect(await size(chunk)).toBeLessThan(600_000);
+            expect(await size(entry)).toBeLessThan(20_000);
+            const knots = labels(stories).filter((label) => /^knot_\d$/.test(label));
+            expect(knots).toEqual([...Array(INK_FILES).keys()].map((i) => `knot_${i}`));
+        }, 40_000);
+
+        it("loads special characters unchanged", async () => {
+            const text = "è “quoted” 'single' `tick` 日本 \u2028 </script> ${x}".replace("${x}", "$x");
+            await fs.writeFile(path.join(root, "ink/file_0.ink"), inkSource(0, text));
+            const { stories } = await buildAndLoad();
+            const exported = JSON.parse(await read("public/ink-json/file_0.gen.json"));
+            expect(stories.find((story) => "knot_0" in story.labels)).toEqual(exported);
+        }, 40_000);
+    });
 
     it("still reports the errors of an ink file when only the JSON is imported", async () => {
         await fs.writeFile(

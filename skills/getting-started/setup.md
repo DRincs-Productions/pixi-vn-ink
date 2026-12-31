@@ -45,8 +45,13 @@ This is the exact configuration the official `pixi-vn-react-template` ships. Wha
   `[path]`, `[dir]`). **This is the actual game optimization**: ink source is parsed once, at build/dev
   time, into `PixiVNJson`; the shipped game loads pre-compiled JSON instead of running the ink compiler
   in the player's browser on every load. It also makes the virtual module additionally export
-  `inkJsons` (the compiled `PixiVNJson[]`, used below). A build only contains the export the app imports:
-  with `inkJsons` alone, the raw `.ink` text is left out.
+  `inkJsons` (the compiled `PixiVNJson[]`) and `loadInkJsons()`, which loads the same stories from
+  separate files of about 500 KB, so the main bundle does not grow with the story. The listener below
+  uses `loadInkJsons()`. A build only contains the exports the app imports: do not import `inkJsons`
+  too, or the stories are in the main bundle again.
+  Do not `fetch` the files in `public/ink-json` to start the game: their manifest URLs ignore Vite's
+  `base` (404 when the game is in a sub-folder, e.g. on itch.io), and a PWA does not cache them by
+  default. They are for tools, such as the translation export.
 - **`inkJsonManifestPath`** — where the generated `manifest.json` (listing every exported JSON file's
   URL, for bulk loading) is written; defaults to `manifest.json` inside the output directory if
   omitted.

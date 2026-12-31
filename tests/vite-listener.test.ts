@@ -8,7 +8,10 @@ vi.mock("@/loader/importer", () => ({
     importJson: vi.fn(async () => {}),
 }));
 
-vi.mock("virtual:pixi-vn-ink", () => ({ inkJsons: [{ inkVersion: 21 }], default: [] }));
+vi.mock("virtual:pixi-vn-ink", () => ({
+    loadInkJsons: async () => [{ inkVersion: 21 }],
+    default: [],
+}));
 
 describe("vite-listener HMR payload handling", () => {
     it("imports JSON directly when payload contains inkJson", async () => {

@@ -2,7 +2,7 @@
 import { importInkText, importJson } from "@/loader/importer";
 import type { CharacterIdSource } from "@/converter/type";
 import type { PixiVNJson } from "@drincs/pixi-vn-json/schema";
-import { inkJsons } from "virtual:pixi-vn-ink";
+import { loadInkJsons } from "virtual:pixi-vn-ink";
 
 type InkUpdatedPayload = {
     inkText?: string;
@@ -59,7 +59,8 @@ export async function handleInkUpdatedPayload(
 /**
  * Sets up HMR listeners for live ink story reloading in the browser.
  *
- * Call this once in your app entry file.
+ * Call this once in your app entry file, and await it before starting the game: it also loads the
+ * compiled stories, which are in separate files.
  * If available in your `@drincs/pixi-vn` version, call `setupPixivnViteData()`
  * before this function; otherwise you can safely skip that step.
  * Handler registration (hashtag commands, text replaces, characters, labels)
@@ -97,6 +98,8 @@ export async function setupInkHmrListener(options: InkHmrListenerOptions = {}) {
     // production build or `vite preview`) — gating this import behind it meant a deployed build
     // never loaded any ink-derived content (labels, steps, ...) at all, since nothing else in a
     // typical app calls `importJson` for these files.
+    // The stories are in their own files, so wait for this function before starting the game.
+    const inkJsons = await loadInkJsons();
     if (inkJsons && inkJsons.length > 0) {
         await importJson(inkJsons);
     }

@@ -41,4 +41,13 @@ declare module "virtual:pixi-vn-ink" {
      * ```
      */
     export const inkJsons: PixiVNJson[] | undefined;
+
+    /**
+     * Loads the same stories as {@link inkJsons} from separate files, so the main bundle does not
+     * grow with the story. Vite manages these files like any other chunk: they follow `base`, have
+     * a hash in their name and are cached by a PWA. `setupInkHmrListener` uses it.
+     *
+     * Do not import `inkJsons` too, or the stories are in the main bundle again.
+     */
+    export const loadInkJsons: () => Promise<PixiVNJson[] | undefined>;
 }
