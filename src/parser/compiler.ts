@@ -822,6 +822,96 @@ function simplifyErrorsForDocument(
     return issues;
 }
 
+type Placeholder = { name: string; add: (shared: CompileSharedType) => void };
+
+/**
+ * Finds the temporary declaration that makes an unresolved name compile, or `undefined` when the
+ * error is not about a name that another file could declare.
+ */
+function findPlaceholder(message: string): Placeholder | undefined {
+    let match = message.match(/Divert target not found: '-> (\w+)'/);
+    if (match) {
+        const name = match[1];
+        return {
+            name,
+            add: (shared) => {
+                shared.textSource += `\n\n=== ${name} ===\n\n-> DONE`;
+                shared.labelToRemove.push(name);
+            },
+        };
+    }
+
+    const variable = (name: string, value: string): Placeholder => ({
+        name,
+        add: (shared) => {
+            shared.textSource = `VAR ${name} = ${value}\n\n${shared.textSource}`;
+            shared.initialVarsToRemove.push(name);
+        },
+    });
+    match =
+        message.match(/Unresolved variable: (\w+)/) ??
+        message.match(/Variable could not be found to assign to: '?(\w+)/);
+    if (match) {
+        return variable(match[1], '""');
+    }
+    match = message.match(/variable for increment could not be found: '(\w+)' after searching:/);
+    if (match) {
+        return variable(match[1], "0");
+    }
+
+    match = message.match(/Function call target not found: '-> (\w+)'/);
+    if (match) {
+        const name = match[1];
+        return {
+            name,
+            add: (shared) => {
+                shared.textSource += `\n\n=== function ${name}() ===\n\n~ return\n\n`;
+                shared.functions.push({ name, args: 0 });
+                shared.labelToRemove.push(name);
+            },
+        };
+    }
+
+    // Example: Function call to 'random_event_value' requires 0 arguments, but got 2
+    match = message.match(/Function call to '(\w+)' requires \d+ arguments, but got (\d+)/);
+    if (match) {
+        const name = match[1];
+        const args = Number(match[2]);
+        return {
+            name,
+            add: (shared) => {
+                const argsList = Array.from({ length: args }, (_, i) => `arg${i + 1}`).join(", ");
+                // Replaces the placeholder without arguments, if a previous pass added it
+                shared.textSource = `${shared.textSource.replaceAll(
+                    `\n\n=== function ${name}() ===\n\n~ return\n\n`,
+                    "",
+                )}\n\n=== function ${name}(${argsList}) ===\n\n~ return\n\n`;
+                const fun = shared.functions.find((f) => f.name === name);
+                if (fun) {
+                    fun.args = args;
+                } else {
+                    shared.functions.push({ name, args });
+                    shared.labelToRemove.push(name);
+                }
+            },
+        };
+    }
+
+    // "Could not find target for read count: -> colori.rosso, or couldn't find list item with the name colori,rosso"
+    match = message.match(/Could not find target for read count: -> (\w+)\.(\w+)/);
+    if (match) {
+        const [, name, item] = match;
+        return {
+            name,
+            add: (shared) => {
+                shared.textSource += `\n\nLIST ${name} = ${item}\n\n`;
+                shared.initialVarsToRemove.push(name, `${name}.${item}`);
+            },
+        };
+    }
+    return undefined;
+}
+
 export namespace InkCompiler {
     export function compile(
         text: string,
@@ -879,125 +969,24 @@ export namespace InkCompiler {
         recompile: () => void,
         shared: CompileSharedType,
     ) {
-        const { functions, initialVarsToRemove, labelToRemove } = shared;
-        const error = issues.find((em) => em.type === ErrorType.Error);
-        if (error) {
-            if (error.message.includes("Divert target not found")) {
-                const match = error.message.match(/Divert target not found: '-> (\w+)'/);
-                if (match?.[1]) {
-                    const labelName = match[1];
-                    const textToAdd = `\n\n=== ${labelName} ===\n\n-> DONE`;
-                    shared.textSource = shared.textSource.concat(textToAdd);
-                    labelToRemove.push(labelName);
-                    return recompile();
-                }
-            }
-            if (error.message.includes("Unresolved variable")) {
-                const match = error.message.match(/Unresolved variable: (\w+)/);
-                if (match?.[1]) {
-                    const varName = match[1];
-                    const textToAdd = `VAR ${varName} = ""\n\n`;
-                    shared.textSource = textToAdd.concat(shared.textSource);
-                    initialVarsToRemove.push(varName);
-                    return recompile();
-                }
-            }
-            if (error.message.includes("Variable could not be found to assign to")) {
-                const match = error.message.match(
-                    /Variable could not be found to assign to: (\w+)/,
-                );
-                if (match?.[1]) {
-                    const varName = match[1];
-                    const textToAdd = `VAR ${varName} = ""\n\n`;
-                    shared.textSource = textToAdd.concat(shared.textSource);
-                    initialVarsToRemove.push(varName);
-                    return recompile();
-                }
-            }
-            // "Variable could not be found to assign to: 'myList'"
-            if (error.message.includes("Variable could not be found to assign to")) {
-                const match = error.message.match(
-                    /Variable could not be found to assign to: '(\w+)'/,
-                );
-                if (match?.[1]) {
-                    const varName = match[1];
-                    const textToAdd = `VAR ${varName} = ""\n\n`;
-                    shared.textSource = textToAdd.concat(shared.textSource);
-                    initialVarsToRemove.push(varName);
-                    return recompile();
-                }
-            }
-            if (error.message.includes("Function call target not found")) {
-                const match = error.message.match(/Function call target not found: '-> (\w+)'/);
-                if (match?.[1]) {
-                    const functionName = match[1];
-                    const textToAdd = `\n\n=== function ${functionName}() ===\n\n~ return\n\n`;
-                    shared.textSource = shared.textSource.concat(textToAdd);
-                    functions.push({ name: functionName, args: 0 });
-                    labelToRemove.push(functionName);
-                    return recompile();
-                }
-            }
-            if (error.message.includes(" arguments, but got ")) {
-                // Example: Function call to 'random_event_value' requires 0 arguments, but got 2
-                const match = error.message.match(
-                    /Function call to '(\w+)' requires (\d+) arguments, but got (\d+)/,
-                );
-                if (match?.[1]) {
-                    const functionName = match[1];
-                    const requiredArgs = parseInt(match[3] || "0", 10);
-                    // Build a placeholder argument list: arg1, arg2, ...
-                    const argsList =
-                        requiredArgs > 0
-                            ? Array.from({ length: requiredArgs }, (_, i) => `arg${i + 1}`).join(
-                                  ", ",
-                              )
-                            : "";
-                    const textToAdd = `\n\n=== function ${functionName}(${argsList}) ===\n\n~ return\n\n`;
-                    shared.textSource = shared.textSource.replaceAll(
-                        `\n\n=== function ${functionName}() ===\n\n~ return\n\n`,
-                        "",
-                    ); // Remove previous placeholder if exists
-                    shared.textSource = shared.textSource.concat(textToAdd);
-                    const fun = functions.find((f) => f.name === functionName);
-                    if (fun) {
-                        fun.args = requiredArgs;
-                    } else {
-                        functions.push({ name: functionName, args: requiredArgs });
-                        labelToRemove.push(functionName);
-                    }
-                    return recompile();
-                }
-            }
-            // "Could not find target for read count: -> colori.rosso, or couldn't find list item with the name colori,rosso"
-            if (error.message.includes("Could not find target for read count")) {
-                const match = error.message.match(
-                    /Could not find target for read count: -> (\w+\.\w+)/,
-                );
-                if (match?.[1]) {
-                    const listItem = match[1];
-                    const [listName, itemName] = listItem.split(".");
-                    const textToAdd = `\n\nLIST ${listName} = ${itemName}\n\n`;
-                    shared.textSource = shared.textSource.concat(textToAdd);
-                    shared.initialVarsToRemove.push(listName);
-                    shared.initialVarsToRemove.push(`${listName}.${itemName}`);
-                    return recompile();
-                }
-            }
-            // "variable for increment could not be found: 'lista' after searching: {this.descriptionOfScope}"
-            if (error.message.includes("variable for increment could not be found")) {
-                const match = error.message.match(
-                    /variable for increment could not be found: '(\w+)' after searching:/,
-                );
-                if (match?.[1]) {
-                    const varName = match[1];
-                    const textToAdd = `VAR ${varName} = 0\n\n`;
-                    shared.textSource = textToAdd.concat(shared.textSource);
-                    shared.initialVarsToRemove.push(varName);
-                    return recompile();
-                }
-            }
+        // Every recompilation parses the whole text again, so all the errors reported by one pass are
+        // recovered together. The first error that cannot be recovered stops the scan: the next pass
+        // then reports it. A name is recovered once per pass, because its placeholder can change or
+        // resolve the other errors about it.
+        const recovered = new Set<string>();
+        for (const { message, type } of issues) {
+            if (type !== ErrorType.Error) continue;
+            const placeholder = findPlaceholder(message);
+            if (!placeholder) break;
+            if (recovered.has(placeholder.name)) continue;
+            recovered.add(placeholder.name);
+            placeholder.add(shared);
+        }
+        if (recovered.size > 0) {
+            return recompile();
+        }
 
+        if (issues.some(({ type }) => type === ErrorType.Error)) {
             issues.forEach((issue) => {
                 // Function call to 'test' requires 1 arguments, but got 3
                 const match = issue.message.match(
@@ -1007,7 +996,6 @@ export namespace InkCompiler {
                     issue.message = `The function '${match[1]}' have optional arguments, but in ink all arguments must be required. Please make sure to provide all the required arguments for the function call.`;
                 }
             });
-            return { issues };
         }
         return { issues };
     }

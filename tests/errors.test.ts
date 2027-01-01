@@ -86,3 +86,62 @@ Hello!
     // The missing label was recorded so an empty knot can be injected on the next pass
     expect(shared.labelToRemove).toContain("nonexistent_label");
 });
+
+/**
+ * Each recompilation parses the whole text again, so the unresolved names reported by one pass are
+ * all recovered before recompiling.
+ */
+test("InkCompiler recovers every unresolved name of a pass with one recompilation", async () => {
+    const shared = {
+        labelToRemove: [] as string[],
+        initialVarsToRemove: [] as string[],
+        functions: [] as { name: string; args: number }[],
+        enums: {},
+        textSource: "=== start ===\n-> one",
+    };
+    const error = (message: string) => ({ message, type: 2, line: 1 });
+    let recompilations = 0;
+    InkCompiler.getErrors(
+        [
+            error("Divert target not found: '-> one'"),
+            error("Divert target not found: '-> two'"),
+            error("Divert target not found: '-> one'"),
+            error("Unresolved variable: gold"),
+            error("Function call target not found: '-> pay'"),
+            error("Empty diverts (->) are only valid on choices"),
+            error("Divert target not found: '-> after_the_unrecoverable_error'"),
+        ],
+        () => {
+            recompilations++;
+        },
+        shared,
+    );
+    expect(recompilations).toBe(1);
+    expect(shared.labelToRemove).toEqual(["one", "two", "pay"]);
+    expect(shared.initialVarsToRemove).toEqual(["gold"]);
+    expect(shared.functions).toEqual([{ name: "pay", args: 0 }]);
+    expect(shared.textSource).toBe(
+        'VAR gold = ""\n\n=== start ===\n-> one' +
+            "\n\n=== one ===\n\n-> DONE\n\n=== two ===\n\n-> DONE" +
+            "\n\n=== function pay() ===\n\n~ return\n\n",
+    );
+});
+
+test("names declared in other files compile together and leave no placeholder", async () => {
+    const json = convertInkToJson(`
+=== start ===
+You have {gold} coins. {pay(1, 2)}
+~ gold = 3
+* [North] -> north
+* [South] -> south
+* [East] -> east
+`);
+    expect(Object.keys(json?.labels ?? {}).sort()).toEqual([
+        "start",
+        "start_|_c-0",
+        "start_|_c-1",
+        "start_|_c-2",
+    ]);
+    expect(JSON.stringify(json)).toContain('"label":"south"');
+    expect(json?.initialOperations ?? []).toEqual([]);
+});
